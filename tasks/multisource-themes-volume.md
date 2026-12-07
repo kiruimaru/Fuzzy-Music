@@ -28,7 +28,7 @@ public VK/additional media links, validate and publish a new immutable release.
 
 ## Verification
 
-- Rust workspace: 73 passed, seven ignored (including new opt-in live tests).
+- Rust workspace: 74 passed, seven ignored (including new opt-in live tests).
 - Frontend: 49 passed; TypeScript/Vite and native debug build passed.
 - Chromium: 12 passed; WebKit: 12 passed, including vertical mouse dragging,
   ArrowUp, five theme palettes, source icons and 320px overflow checks.
@@ -37,6 +37,8 @@ public VK/additional media links, validate and publish a new immutable release.
   runtime only; no host packages or repository files changed for this workaround.
 - Live Rust YouTube search/resolve/download and mpv progress/Stop passed using
   a CC-BY 4.0 sample. Bandcamp test-song resolve/download passed.
+- Live public VK video metadata and audio URL extraction passed without login;
+  no VK media download or listening was claimed by this metadata-only probe.
 - Live pinned runtime download, notice hashes and executable version passed.
 - Strict Clippy/rustfmt, context smoke, Bash syntax, Linux wrapper/APT tests,
   eight release Node tests, version alignment and actionlint passed.
@@ -54,3 +56,5 @@ the animated title intercepted the volume thumb near minimum. Added explicit
 popup stacking and hit-target assertions; ten repeated desktop/mobile drags
 passed. Also allow scanning downloaded WebM/MKV containers. Corrective push,
 tag and published asset verification remain before close-out.
+Preserved a working FUZZY_YTDLP override when installing system packages;
+explicit extractor-only refresh still refuses to replace a user-owned tool.

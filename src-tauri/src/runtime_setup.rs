@@ -85,7 +85,13 @@ pub fn install(install_system: bool, ffmpeg: bool) -> Result<RuntimeStatus, AppE
     CANCELLED.store(false, Ordering::SeqCst);
     #[cfg(target_os = "linux")]
     {
-        download_extractor()?;
+        if should_download_extractor(
+            install_system,
+            std::env::var_os("FUZZY_YTDLP").is_some(),
+            status().yt_dlp,
+        ) {
+            download_extractor()?;
+        }
         if install_system {
             install_packages(ffmpeg)?;
         }
@@ -93,6 +99,12 @@ pub fn install(install_system: bool, ffmpeg: bool) -> Result<RuntimeStatus, AppE
     #[cfg(not(target_os = "linux"))]
     let _ = (install_system, ffmpeg);
     Ok(status())
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn should_download_extractor(install_system: bool, overridden: bool, available: bool) -> bool {
+    // Installing mpv must not replace or reject a working user-owned extractor.
+    !install_system || !overridden || !available
 }
 
 fn package_manager() -> Option<&'static str> {
@@ -302,6 +314,14 @@ fn verify(bytes: &[u8], expected: &str, limit: u64) -> Result<(), AppError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn package_setup_preserves_a_working_extractor_override() {
+        assert!(!should_download_extractor(true, true, true));
+        assert!(should_download_extractor(true, true, false));
+        assert!(should_download_extractor(true, false, true));
+        assert!(should_download_extractor(false, true, true));
+    }
 
     #[test]
     fn integrity_rejects_corrupt_and_oversized_downloads() {

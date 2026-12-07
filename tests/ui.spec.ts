@@ -156,17 +156,23 @@ for (const viewport of [{ width: 1000, height: 720 }, { width: 320, height: 640 
     await expect(page.getByLabel("Volume", { exact: true })).toBeVisible();
     const volume = page.getByLabel("Volume", { exact: true });
     await expect(volume).toHaveAttribute("aria-orientation", "vertical");
+    await page.locator(".volume-popup").evaluate(element =>
+      Promise.all(element.getAnimations().map(animation => animation.finished)));
     await expect.poll(async () => {
       const box = await volume.boundingBox();
       return box ? box.height / box.width : 0;
     }).toBeGreaterThan(10);
-    const bounds = (await volume.boundingBox())!;
+    let bounds = (await volume.boundingBox())!;
     await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 8);
     await page.mouse.down();
     await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height - 8, { steps: 8 });
     await page.mouse.up();
     await expect.poll(() => volume.inputValue().then(Number)).toBeLessThan(15);
-    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height - 8);
+    bounds = (await volume.boundingBox())!;
+    const thumbY = bounds.y + 6 + (1 - Number(await volume.inputValue()) / 100) * (bounds.height - 12);
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.id,
+      { x: bounds.x + bounds.width / 2, y: thumbY })).toBe("volume");
+    await page.mouse.move(bounds.x + bounds.width / 2, thumbY);
     await page.mouse.down();
     await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 8, { steps: 8 });
     await page.mouse.up();

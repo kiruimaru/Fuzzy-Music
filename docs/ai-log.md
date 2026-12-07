@@ -20,7 +20,7 @@ No unrelated refactoring or existing release changes.
 
 ### Checks
 
-72 Rust tests, 49 frontend tests, 12 Chromium and 12 WebKit browser scenarios,
+73 Rust tests, 49 frontend tests, 12 Chromium and 12 WebKit browser scenarios,
 strict Clippy/rustfmt, frontend/native debug builds, eight release tests,
 wrapper/APT/context/Bash checks and actionlint passed. Live Rust YouTube
 search/resolve/download, mpv progress/Stop, Bandcamp test-song download and
@@ -32,6 +32,10 @@ temporary compatibility libraries, not host package modifications.
 Push main and new v0.3.0 tag, monitor Windows/Linux Actions and independently
 verify release payloads. Windows runtime execution, live VK/Vimeo and human
 listening remain unverified. See the task context for exact publication state.
+Main initially pushed at ac2e5d0; Linux CI failed in browser checks. Repeated
+local WebKit drags exposed title animation intercepting the mobile volume
+thumb; explicit popup stacking and hit-target assertions fixed ten repeated
+desktop/mobile drags. Added WebM/MKV scan recognition for downloaded containers.
 
 ## 2026-11-23 | Agent: Codex | Task: release-0.2.0
 

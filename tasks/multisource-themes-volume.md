@@ -28,7 +28,7 @@ public VK/additional media links, validate and publish a new immutable release.
 
 ## Verification
 
-- Rust workspace: 72 passed, seven ignored (including new opt-in live tests).
+- Rust workspace: 73 passed, seven ignored (including new opt-in live tests).
 - Frontend: 49 passed; TypeScript/Vite and native debug build passed.
 - Chromium: 12 passed; WebKit: 12 passed, including vertical mouse dragging,
   ArrowUp, five theme palettes, source icons and 320px overflow checks.
@@ -48,4 +48,9 @@ public VK/additional media links, validate and publish a new immutable release.
 Branch: feat/multisource-themes-volume.
 Git SSH fetch works. A verified temporary GitHub CLI has no authenticated
 account; public API queries work, and tag-triggered Actions own publication.
-Main/tag push and published asset verification remain before close-out.
+Main pushed at ac2e5d0. Initial Linux main CI reached browser tests but failed;
+local repeated WebKit/mobile testing reproduced a real stacking issue where
+the animated title intercepted the volume thumb near minimum. Added explicit
+popup stacking and hit-target assertions; ten repeated desktop/mobile drags
+passed. Also allow scanning downloaded WebM/MKV containers. Corrective push,
+tag and published asset verification remain before close-out.

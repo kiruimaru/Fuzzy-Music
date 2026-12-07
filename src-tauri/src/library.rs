@@ -794,7 +794,18 @@ fn audio_extension(path: &Path) -> bool {
         .is_some_and(|extension| {
             matches!(
                 extension.to_ascii_lowercase().as_str(),
-                "mp3" | "flac" | "wav" | "m4a" | "mp4" | "aac" | "ogg" | "opus" | "aif" | "aiff"
+                "mp3"
+                    | "flac"
+                    | "wav"
+                    | "m4a"
+                    | "mp4"
+                    | "webm"
+                    | "mkv"
+                    | "aac"
+                    | "ogg"
+                    | "opus"
+                    | "aif"
+                    | "aiff"
             )
         })
 }
@@ -1170,6 +1181,14 @@ mod tests {
             );
             std::thread::sleep(Duration::from_millis(20));
         }
+    }
+
+    #[test]
+    fn downloaded_media_containers_are_scannable() {
+        for name in ["audio.webm", "audio.mkv", "audio.MP4", "audio.m4a"] {
+            assert!(audio_extension(Path::new(name)));
+        }
+        assert!(!audio_extension(Path::new("not-audio.txt")));
     }
 
     #[test]

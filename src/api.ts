@@ -1,5 +1,6 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 
+export type OnlineSource = "soundcloud" | "youtube" | "vk" | "bandcamp" | "vimeo";
 export type Track = {
   id: string;
   title: string;
@@ -7,7 +8,7 @@ export type Track = {
   artworkUrl: string | null;
   durationMs: number | null;
   streamUrl: string | null;
-  source: "soundcloud" | "local";
+  source: OnlineSource | "local";
   sourceUrl: string;
 };
 
@@ -79,6 +80,7 @@ export type RuntimeStatus = {
   ytDlp: boolean;
   mpv: boolean;
   ffmpeg: boolean;
+  youtubeJs?: boolean;
   canInstallPackages: boolean;
 };
 
@@ -101,9 +103,9 @@ export const api = {
   clearBackground: () => invoke<void>("clear_background_image"),
   playLibrary: (generation: number, id: number, volume: number) =>
     invoke<void>("play_library_track", { generation, id, volume }),
-  search: (generation: number, query: string) =>
+  search: (generation: number, query: string, source: OnlineSource = "soundcloud") =>
     invoke<{ tracks: Track[]; nextPageToken: string | null }>("search_tracks", {
-      generation, request: { query, limit: 30 },
+      generation, request: { query, limit: source === "youtube" ? 10 : 30, source },
     }),
   cancelSearch: (generation: number) => invoke<void>("cancel_search", { generation }),
   play: (generation: number, track: Track, options?: { fresh?: boolean; volume?: number }) =>

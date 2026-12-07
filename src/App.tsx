@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { api, backgroundUrl, isLibraryTooNew, safeMessage, type ArtistTracks, type LibraryEntry, type Playlist, type PlaylistEntry, type Track } from "./api";
+import { api, backgroundUrl, isLibraryTooNew, safeMessage, type ArtistTracks, type LibraryEntry, type OnlineSource, type Playlist, type PlaylistEntry, type Track } from "./api";
 import { Download, FolderOpen, Heart, ListMusic, ListPlus, Radio, RefreshCw, RotateCcw, SkipBack, SkipForward, Trash2, Volume2, X } from "lucide-react";
 import { settingsStore, validVolume, type AppSettings, type SettingsStore } from "./settings";
 import { RuntimeSetup } from "./RuntimeSetup";
@@ -28,8 +28,7 @@ function Artwork({ track, size }: { track: Track | null; size: "small" | "large"
 
 function SourceIcon({ track }: { track: Track }) {
   const source = track.source === "soundcloud" ? "SoundCloud" :
-    track.sourceUrl.startsWith("https://youtube.com/") || track.sourceUrl.startsWith("https://www.youtube.com/") ? "YouTube" :
-    track.sourceUrl.startsWith("https://vk.com/") || track.sourceUrl.startsWith("https://vkvideo.ru/") ? "VK" : null;
+    track.source === "youtube" ? "YouTube" : track.source === "vk" ? "VK" : null;
   const icon = source === "SoundCloud" ? soundcloudIcon : source === "YouTube" ? youtubeIcon : source === "VK" ? vkIcon : null;
   return icon ? <img className="source-icon" src={icon} alt="" title={`Source: ${source}`} aria-label={`Source: ${source}`} /> : null;
 }
@@ -111,6 +110,7 @@ export function App({ settings = settingsStore }: { settings?: SettingsStore }) 
   const [queueOpen, setQueueOpen] = useState(false);
   const queuePopupRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
+  const [source, setSource] = useState<OnlineSource>("soundcloud");
   const [tracks, setTracks] = useState<Track[]>([]);
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const [openPlaylist, setOpenPlaylist] = useState<{ playlist: Playlist; skipped: number } | null>(null);
@@ -313,8 +313,8 @@ export function App({ settings = settingsStore }: { settings?: SettingsStore }) 
             for (let distance = 1; distance <= 40 && neighbours.length < 40; distance++) {
               const nextTrack = queueRef.current[indexRef.current + distance];
               const previousTrack = queueRef.current[indexRef.current - distance];
-              if (nextTrack) neighbours.push(nextTrack);
-              if (previousTrack && neighbours.length < 40) neighbours.push(previousTrack);
+              if (nextTrack?.source === "soundcloud") neighbours.push(nextTrack);
+              if (previousTrack?.source === "soundcloud" && neighbours.length < 40) neighbours.push(previousTrack);
             }
             const key = JSON.stringify(neighbours.map(track => track.sourceUrl));
             if (status.state === "playing" && autoAdvance.current && neighbours.length && !lookaheadPending.current &&
@@ -330,7 +330,7 @@ export function App({ settings = settingsStore }: { settings?: SettingsStore }) 
             const remaining = status.durationMs === null ? Infinity : status.durationMs - status.positionMs;
             // Resolve close to the transition so signed URLs do not sit unused
             // for an entire long track. Pause suspends speculative work.
-            if (autoAdvance.current && status.state === "playing" && next && remaining <= 30000 && preparedKey.current !== next.sourceUrl) {
+            if (autoAdvance.current && status.state === "playing" && next?.source === "soundcloud" && remaining <= 30000 && preparedKey.current !== next.sourceUrl) {
               preparedKey.current = next.sourceUrl;
               const preparation = ++prepareGeneration.current;
               void api.prepare(preparation, next, generation).catch(() => {
@@ -450,7 +450,7 @@ export function App({ settings = settingsStore }: { settings?: SettingsStore }) 
       return;
     }
     try {
-      const response = await api.search(generation, query);
+      const response = await api.search(generation, query, source);
       if (generation !== searchGeneration.current) return;
       setTracks(response.tracks);
       setSearchState(response.tracks.length ? "ready" : "empty");
@@ -545,7 +545,7 @@ export function App({ settings = settingsStore }: { settings?: SettingsStore }) 
       if (local) await api.playLibrary(generation, local.id, preferredVolume.current);
       else if (track.source === "local") throw { code: "storage_failed" };
       else await api.play(generation, track, {
-        fresh: forceFresh || playbackOrigin.current === "session", volume: preferredVolume.current,
+        fresh: forceFresh || playbackOrigin.current === "session" || track.source !== "soundcloud", volume: preferredVolume.current,
       });
       if (generation === playbackGeneration.current) setPlayback("starting");
     } catch (error) {
@@ -914,9 +914,9 @@ export function App({ settings = settingsStore }: { settings?: SettingsStore }) 
   function trackRows(list: Track[]) {
     return <ul>
       {list.map((track, index) => {
-        const current = selected?.id === track.id;
+        const current = selected?.source === track.source && selected.id === track.id;
         const liked = library.some(entry => entry.track.source === track.source && entry.track.id === track.id && entry.favourite);
-        return <li key={track.id} className={current ? "current" : undefined}>
+        return <li key={`${track.source}:${track.id}`} className={current ? "current" : undefined}>
           <span className="row-index">{current && active ? "▰" : index + 1}</span>
           <Artwork track={track} size="small" />
           <div className="row-text">
@@ -979,7 +979,6 @@ export function App({ settings = settingsStore }: { settings?: SettingsStore }) 
         <button className={view === "library" ? "nav-item active" : "nav-item"} onClick={() => switchView("library")}>Music library</button>
         <button className={view === "settings" ? "nav-item active" : "nav-item"} onClick={() => switchView("settings")}>Settings</button>
       </nav>
-      <p className="sidebar-note">Streams public SoundCloud tracks. No account or API key required.</p>
     </aside>
 
     <div className="content">
@@ -991,10 +990,20 @@ export function App({ settings = settingsStore }: { settings?: SettingsStore }) 
       </div>}
 
       {(view === "tracks" || view === "playlists") && <form className="search" onSubmit={search}>
+        {view === "tracks" && <select aria-label="Music source" value={source} onChange={event => {
+          setSource(event.target.value as OnlineSource);
+          changeQuery("");
+        }}>
+          <option value="soundcloud">SoundCloud</option>
+          <option value="youtube">YouTube</option>
+          <option value="vk">VK · URL</option>
+          <option value="bandcamp">Bandcamp · URL</option>
+          <option value="vimeo">Vimeo · URL</option>
+        </select>}
         <label className="sr-only" htmlFor="query">{view === "tracks" ? "Track or artist" : "Playlist name"}</label>
         <span className="search-icon" aria-hidden="true">⌕</span>
         <input id="query" value={query}
-          placeholder={view === "tracks" ? "What do you want to listen to?" : "Search public playlists"}
+          placeholder={view === "tracks" ? (["vk", "bandcamp", "vimeo"].includes(source) ? "https://" : "What do you want to listen to?") : "Search public playlists"}
           onChange={event => changeQuery(event.target.value)} />
         <button type="submit" className="primary" disabled={!query.trim()}>Search</button>
         {searchState === "searching" && <button type="button" className="ghost" onClick={() => {
@@ -1034,6 +1043,11 @@ export function App({ settings = settingsStore }: { settings?: SettingsStore }) 
           onChange={event => void updatePreferences({ theme: event.target.value as AppSettings["theme"] })}>
           <option value="dark">Dark</option>
           <option value="light">Light</option>
+          <option value="oled">OLED</option>
+          <option value="forest">Forest</option>
+          <option value="rose">Rose</option>
+          <option value="ocean">Ocean</option>
+          <option value="graphite">Graphite</option>
         </select>
         <h3>Player background</h3>
         <p className="results-status">Choose any image — PNG, JPEG, WebP, animated GIF, BMP, AVIF or SVG. Move the slider to set how visible it is; the change applies while you drag.</p>
@@ -1284,8 +1298,8 @@ export function App({ settings = settingsStore }: { settings?: SettingsStore }) 
           <button className="volume-trigger icon-btn" aria-label="Volume controls" title="Volume"><Volume2 /></button>
           <div className="volume-popup">
           <label htmlFor="volume" className="sr-only">Volume</label>
-          <input id="volume" type="range" min="0" max="100" step="1" value={volumeDraft ?? volume} disabled={!active}
-            onChange={event => changeVolume(Number(event.target.value))} />
+          <div className="volume-slider"><input id="volume" type="range" aria-orientation="vertical" min="0" max="100" step="1" value={volumeDraft ?? volume} disabled={!active}
+            onChange={event => changeVolume(Number(event.target.value))} /></div>
           <output>{Math.round(volumeDraft ?? volume)}%</output>
           </div>
         </div>

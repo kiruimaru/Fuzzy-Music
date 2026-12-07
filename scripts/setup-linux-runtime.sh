@@ -21,12 +21,12 @@ fi
 tools_dir="$(dirname -- "$appimage")/tools"
 mkdir -p "$tools_dir"
 yt_dlp="$tools_dir/yt-dlp"
-yt_dlp_sha256='767ba9dce7052aa196f8b12652f433d76de128ba168966fa84b6394d5e6c6795'
+yt_dlp_sha256='babeaad74de6d6457ea026b3934fff8de57e0d65a353d93895957af07c427046'
 if [[ ! -f "$yt_dlp" ]] || ! printf '%s  %s\n' "$yt_dlp_sha256" "$yt_dlp" | sha256sum --check --status; then
   download=$(mktemp "$tools_dir/.yt-dlp.XXXXXX")
   trap 'rm -f -- "$download"' EXIT
   curl --fail --location --retry 3 --connect-timeout 15 --max-time 180 \
-    'https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.26/yt-dlp_linux' \
+    'https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.06/yt-dlp_linux' \
     --output "$download"
   printf '%s  %s\n' "$yt_dlp_sha256" "$download" | sha256sum --check --status ||
     { echo "Downloaded yt-dlp failed SHA256 verification." >&2; exit 1; }
@@ -37,12 +37,12 @@ fi
 for name in LICENSE THIRD_PARTY_LICENSES.txt; do
   case "$name" in
     LICENSE) expected='7e12e5df4bae12cb21581ba157ced20e1986a0508dd10d0e8a4ab9a4cf94e85c' ;;
-    THIRD_PARTY_LICENSES.txt) expected='472aefe951c7db35e1657c1d13fd337140511ed6f2b329205105ad441c5a02b7' ;;
+    THIRD_PARTY_LICENSES.txt) expected='510233b06ab5222b087d3384ac82ee3f369fde9991fb71e08175d88b72383584' ;;
   esac
   notice="$tools_dir/yt-dlp-$name"
   if [[ ! -f "$notice" ]] || ! printf '%s  %s\n' "$expected" "$notice" | sha256sum --check --status; then
     curl --fail --location --retry 3 --connect-timeout 15 --max-time 60 \
-      "https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.10.26/$name" \
+      "https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.12.06/$name" \
       --output "$notice"
     printf '%s  %s\n' "$expected" "$notice" | sha256sum --check --status ||
       { echo "Downloaded yt-dlp $name failed SHA256 verification." >&2; exit 1; }

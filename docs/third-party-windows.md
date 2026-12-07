@@ -23,7 +23,7 @@ It also acquires yt-dlp LICENSE and THIRD_PARTY_LICENSES.txt from the release ta
 | Component | Exact upstream asset | SHA256 |
 |---|---|---|
 | mpv | https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261111/mpv-x86_64-20261111-git-bcde6b93cc.7z | f259b5fd4b5c395617c948a4fadcdf55bba1c5282fb7c13e88626b3f71072baf |
-| yt-dlp | https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.26/yt-dlp.exe | f5389d3698ecde4ef06f4e6b1ce0294fe9ac1396228c8990b8d3416d6d177a7d |
+| yt-dlp | https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.06/yt-dlp.exe | ac8abef21e2c2a6a341cff7969b05497aad40390b22beb5ab1bd1cdcf8792df5 |
 
 mpv defaults to GPL-2.0-or-later. Its binary statically incorporates FFmpeg and
 many other libraries with distinct licenses; the companion FFmpeg revision is
@@ -37,9 +37,9 @@ directory must not be repackaged as this project's distribution without supplyin
 the complete matching sources, build scripts and required notices.
 
 yt-dlp's own source is Unlicense, but its PyInstaller executable has bundled
-components with other licenses. The upstream 2026.10.26 THIRD_PARTY_LICENSES.txt
+components with other licenses. The upstream 2026.12.06 THIRD_PARTY_LICENSES.txt
 includes their full texts and a source fallback contact, maintainers@yt-dlp.org:
-https://github.com/yt-dlp/yt-dlp/blob/2026.10.26/THIRD_PARTY_LICENSES.txt .
+https://github.com/yt-dlp/yt-dlp/blob/2026.12.06/THIRD_PARTY_LICENSES.txt .
 That upstream offer is not represented as a source offer by Fuzzy Music.
 The executable is acquired by the user directly, not shipped by this project.
 

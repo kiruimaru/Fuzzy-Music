@@ -39,3 +39,23 @@ test("settings keeps ready dependency status available", async () => {
   expect(await screen.findByLabelText("Runtime setup")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Install dependencies" })).toBeNull();
 });
+
+test("settings can refresh yt-dlp without authorizing system packages", async () => {
+  const ready = { ...missing, ytDlp: true, mpv: true, ffmpeg: true, youtubeJs: false };
+  vi.mocked(api.runtimeStatus).mockResolvedValue(ready);
+  vi.mocked(api.installRuntime).mockResolvedValue(ready);
+  render(<RuntimeSetup settings />);
+  fireEvent.click(await screen.findByRole("button", { name: "Update yt-dlp" }));
+  await waitFor(() => expect(api.installRuntime).toHaveBeenCalledWith(false, false));
+  expect(await screen.findByText("Dependencies updated. Restart the app before playback.")).toBeTruthy();
+  expect(screen.getByRole("alert").textContent).toContain("Deno 2.3+");
+});
+
+test("Windows settings show the YouTube runtime requirement without Linux install controls", async () => {
+  vi.mocked(api.runtimeStatus).mockResolvedValue({ ...missing, supported: false, ytDlp: true, mpv: true, youtubeJs: false });
+  render(<RuntimeSetup settings />);
+  expect(await screen.findByLabelText("Runtime setup")).toBeTruthy();
+  expect(screen.getByRole("alert").textContent).toContain("Node.js 22+");
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Update yt-dlp" })).toBeNull();
+});

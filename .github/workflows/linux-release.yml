@@ -1,14 +1,10 @@
 name: Linux build and release
 on:
   push:
+    branches: [main]
     tags: ['v[0-9]*']
   pull_request:
     branches: [main]
-    paths:
-      - .github/workflows/linux-release.yml
-      - scripts/*linux*
-      - scripts/package-appimage.sh
-      - src-tauri/**
 permissions:
   contents: read
 concurrency:
@@ -38,9 +34,19 @@ jobs:
       - run: npm ci
       - run: npm run check:release
       - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run test:ui
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: failure()
+        with:
+          name: browser-failure-details
+          path: test-results/
+          retention-days: 7
       - run: cargo test --workspace --all-targets --locked
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo fmt --all --check
+      - run: bash scripts/test-ai-context.sh
       - run: bash scripts/test-linux-runtime.sh
       - run: node --test scripts/release-assets.test.mjs scripts/check-release.test.mjs
       - name: Build tagged AppImage and licensing artifacts

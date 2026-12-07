@@ -1,5 +1,38 @@
 # AI Work Log
 
+## 2026-12-08 | Agent: Codex | Task: multisource-themes-volume
+
+### Goal
+
+Fix vertical volume, add five dark themes and public music sources, validate,
+push main and publish a new release as requested by the owner.
+
+### Changed
+
+Added fixed rotated range geometry, five persisted themes, typed YouTube search
+and public VK/Bandcamp/Vimeo item adapters, source-aware downloads/library keys,
+fresh external playback and bounded one-item extraction. Preserved SoundCloud
+web APIs, cancellation, timeout and download staging. Schema 5 only protects
+against older readers of new enum values. Updated verified yt-dlp/notices to
+2026.12.06, runtime status/update UI, thumbnail CSP and source contracts.
+Added main-branch CI and Chromium/WebKit checks; prepared immutable v0.3.0.
+No unrelated refactoring or existing release changes.
+
+### Checks
+
+72 Rust tests, 49 frontend tests, 12 Chromium and 12 WebKit browser scenarios,
+strict Clippy/rustfmt, frontend/native debug builds, eight release tests,
+wrapper/APT/context/Bash checks and actionlint passed. Live Rust YouTube
+search/resolve/download, mpv progress/Stop, Bandcamp test-song download and
+digest-verified runtime/notices acquisition passed. WebKit used isolated
+temporary compatibility libraries, not host package modifications.
+
+### Next action
+
+Push main and new v0.3.0 tag, monitor Windows/Linux Actions and independently
+verify release payloads. Windows runtime execution, live VK/Vimeo and human
+listening remain unverified. See the task context for exact publication state.
+
 ## 2026-11-23 | Agent: Codex | Task: release-0.2.0
 
 ### Goal

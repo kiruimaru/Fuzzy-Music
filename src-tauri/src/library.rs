@@ -95,6 +95,11 @@ pub enum Theme {
     #[default]
     Dark,
     Light,
+    Oled,
+    Forest,
+    Rose,
+    Ocean,
+    Graphite,
 }
 
 #[derive(Default, Deserialize)]
@@ -154,7 +159,7 @@ impl Library {
         let version: u32 = connection
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .map_err(|_| storage_error())?;
-        if version > 4 {
+        if version > 5 {
             return Err(newer_library_error());
         }
         connection.execute_batch(
@@ -204,6 +209,12 @@ impl Library {
                  PRAGMA user_version=4;
                  COMMIT;",
                 )
+                .map_err(|_| storage_error())?;
+        }
+        if version < 5 {
+            // Older binaries cannot deserialize the new source/theme values.
+            connection
+                .pragma_update(None, "user_version", 5)
                 .map_err(|_| storage_error())?;
         }
         connection
@@ -421,19 +432,19 @@ impl Library {
             }
             return Ok(id);
         }
-        if !soundcloud_url(&track.source_url) {
+        if !track.source.accepts_url(&track.source_url) {
             return Err(invalid());
         }
         let connection = self.connection.lock().map_err(|_| storage_error())?;
         connection.execute(
-            "INSERT INTO media(source,source_id,track_json,favourite) VALUES('soundcloud',?1,?2,?3)
+            "INSERT INTO media(source,source_id,track_json,favourite) VALUES(?4,?1,?2,?3)
              ON CONFLICT(source,source_id) DO UPDATE SET track_json=excluded.track_json,favourite=excluded.favourite",
-            params![track.id, serde_json::to_string(&track).map_err(|_| invalid())?, liked],
+            params![track.id, serde_json::to_string(&track).map_err(|_| invalid())?, liked, track.source.storage_key()],
         ).map_err(|_| storage_error())?;
         connection
             .query_row(
-                "SELECT id FROM media WHERE source='soundcloud' AND source_id=?1",
-                [track.id],
+                "SELECT id FROM media WHERE source=?2 AND source_id=?1",
+                params![track.id, track.source.storage_key()],
                 |row| row.get(0),
             )
             .map_err(|_| storage_error())
@@ -1007,14 +1018,23 @@ impl LibraryService {
             timeout: Duration::from_secs(600),
             cancellation: cancellation.clone(),
         };
-        let audio = client
-            .download_audio(
+        let audio = if let Some(source) = entry.track.source.media() {
+            fuzzy_soundcloud::media::MediaClient::new(client.clone()).download_audio(
+                source,
                 &entry.track.source_url,
                 staging.path(),
                 settings.download_quality,
                 &options,
             )
-            .map_err(AppError::from)?;
+        } else {
+            client.download_audio(
+                &entry.track.source_url,
+                staging.path(),
+                settings.download_quality,
+                &options,
+            )
+        }
+        .map_err(AppError::from)?;
         if cancellation.is_cancelled() {
             return Err(AppError {
                 code: ErrorCode::Cancelled,
@@ -1153,11 +1173,109 @@ mod tests {
     }
 
     #[test]
+    fn new_themes_roundtrip_with_backward_read_guard() {
+        let dir = tempfile::tempdir().unwrap();
+        let music = dir.path().join("music");
+        fs::create_dir(&music).unwrap();
+        for theme in [
+            Theme::Oled,
+            Theme::Forest,
+            Theme::Rose,
+            Theme::Ocean,
+            Theme::Graphite,
+        ] {
+            let library = Library::open(dir.path(), &music).unwrap();
+            library
+                .update_settings(SettingsPatch {
+                    theme: Some(theme),
+                    ..Default::default()
+                })
+                .unwrap();
+            drop(library);
+            assert_eq!(
+                Library::open(dir.path(), &music)
+                    .unwrap()
+                    .settings()
+                    .unwrap()
+                    .theme,
+                theme
+            );
+        }
+    }
+
+    #[test]
+    fn media_downloads_keep_sources_separate_and_survive_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let music = dir.path().join("music");
+        fs::create_dir(&music).unwrap();
+        let service = LibraryService::start(
+            Library::open(dir.path(), &music).unwrap(),
+            fixture_executable(dir.path()),
+            NetworkPolicy::default(),
+        );
+        let cases = [
+            (Source::Soundcloud, "https://soundcloud.com/a/b"),
+            (Source::Youtube, "https://www.youtube.com/watch?v=test"),
+            (Source::Vk, "https://vk.com/video-1_2"),
+            (Source::Bandcamp, "https://artist.bandcamp.com/track/test"),
+            (Source::Vimeo, "https://vimeo.com/123"),
+        ];
+        for (source, url) in cases {
+            service
+                .set_favourite(
+                    Track {
+                        source,
+                        source_url: url.into(),
+                        ..track("same-id")
+                    },
+                    true,
+                )
+                .unwrap();
+        }
+        let entries = service.library.entries().unwrap();
+        assert_eq!(entries.len(), 5);
+        for entry in &entries {
+            assert!(wait_for(&service, entry.id, "ready").available_offline);
+            assert!(entry.track.stream_url.is_none());
+        }
+        assert!(
+            service
+                .set_favourite(
+                    Track {
+                        source: Source::Youtube,
+                        source_url: "https://vk.com/video-1_2".into(),
+                        ..track("wrong")
+                    },
+                    true
+                )
+                .is_err()
+        );
+        service.shutdown();
+        drop(service);
+        let library = Library::open(dir.path(), &music).unwrap();
+        assert_eq!(library.entries().unwrap().len(), 5);
+        for entry in entries {
+            assert!(library.entry(entry.id).unwrap().available_offline);
+            library.favourite(entry.track, false).unwrap();
+            assert!(library.path(entry.id).unwrap().exists());
+        }
+    }
+
+    #[test]
     fn settings_and_favourites_persist_without_temporary_urls() {
         let dir = tempfile::tempdir().unwrap();
         let music = dir.path().join("music");
         fs::create_dir(&music).unwrap();
         let library = Library::open(dir.path(), &music).unwrap();
+        assert_eq!(
+            library
+                .connection
+                .lock()
+                .unwrap()
+                .pragma_query_value(None, "user_version", |row| row.get::<_, u32>(0))
+                .unwrap(),
+            5
+        );
         let id = library.favourite(track("one"), true).unwrap();
         assert_eq!(id, library.favourite(track("one"), true).unwrap());
         assert!(
@@ -1277,7 +1395,7 @@ mod tests {
     fn rejects_a_library_created_by_a_newer_version_with_a_specific_error() {
         let dir = tempfile::tempdir().unwrap();
         let connection = Connection::open(dir.path().join("library.sqlite")).unwrap();
-        connection.pragma_update(None, "user_version", 5).unwrap();
+        connection.pragma_update(None, "user_version", 6).unwrap();
         drop(connection);
         let error = match Library::open(dir.path(), dir.path()) {
             Ok(_) => panic!("a newer schema must not be opened"),

@@ -5,6 +5,7 @@ use std::{path::PathBuf, process::Command};
 mod control;
 mod download;
 mod error;
+pub mod media;
 pub mod network;
 mod process;
 mod web;
@@ -79,6 +80,7 @@ pub struct ResolvedStream {
 }
 
 /// Console feasibility probe. All network/extractor work stays outside the UI.
+#[derive(Clone)]
 pub struct SoundCloudClient {
     executable: PathBuf,
     network: Option<network::NetworkPolicy>,
@@ -273,6 +275,11 @@ impl SoundCloudClient {
         if let Some(network) = &self.network {
             network.apply(&mut command);
         }
+        if target.starts_with("ytsearch")
+            || media::MediaSource::from_url(target) == Some(media::MediaSource::Youtube)
+        {
+            command.args(["--js-runtimes", "deno", "--js-runtimes", "node"]);
+        }
         command.args([
             "--ignore-config",
             "--no-plugin-dirs",
@@ -290,7 +297,15 @@ impl SoundCloudClient {
         if flat {
             command.arg("--flat-playlist");
         } else {
-            command.args(["--no-playlist", "--format", "bestaudio"]);
+            let format = if media::MediaSource::from_url(target).is_some() {
+                "bestaudio/best"
+            } else {
+                "bestaudio"
+            };
+            command.args(["--no-playlist", "--format", format]);
+            if media::MediaSource::from_url(target).is_some() {
+                command.args(["--playlist-items", "1"]);
+            }
         }
         // No shell: queries and URLs are passed as a single argument after --.
         let output = process::run(command.arg("--").arg(target), options)?;

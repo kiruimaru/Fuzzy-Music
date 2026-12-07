@@ -34,7 +34,7 @@ type Track = {
   artworkUrl: string | null;
   durationMs: number | null;
   streamUrl: string | null;
-  source: "soundcloud" | "local";
+  source: "soundcloud" | "youtube" | "vk" | "bandcamp" | "vimeo" | "local";
   sourceUrl: string;
 };
 ```
@@ -59,6 +59,7 @@ paths stay in Rust. They are played only through `play_library_track`.
 type SearchTracksRequest = {
   query: string;
   limit?: number;
+  source?: "soundcloud" | "youtube" | "vk" | "bandcamp" | "vimeo";
 };
 
 type SearchTracksResponse = {
@@ -74,10 +75,21 @@ Track limits must be 1..100. The extractor application method defaults to 10;
 the production web-search method and UI default to 30. `nextPageToken` is always null:
 pagination is unsupported, not an indication of all available source results.
 
+Omitted source remains SoundCloud. YouTube supports text search (UI limit 10)
+and public video links. VK, Bandcamp and Vimeo accept public HTTPS item links
+only. The adapter checks the selected source against an allowlisted parsed URL
+before extraction; credentials, arbitrary hosts and nonstandard ports fail.
+VK wall posts select their first available media item. New-source collection
+extraction and downloads are bounded to one item. See decision 0021.
+The native CSP additionally allows images from the sources' thumbnail CDNs,
+without expanding frontend network/IPC permissions. Non-SoundCloud queue
+entries use fresh resolve and sequential EOF advancement; speculative
+SoundCloud lookahead is not applied to these services.
+
 ## Resolve
 
 ```ts
-type ResolveTrackRequest = { source: "soundcloud"; trackUrl: string };
+type ResolveTrackRequest = { source: "soundcloud" | "youtube" | "vk" | "bandcamp" | "vimeo"; trackUrl: string };
 type ResolveTrackResponse = { track: Track; streamUrl: string };
 ```
 
@@ -262,7 +274,7 @@ type AppSettings = {
   volume: number;
   downloadQuality: "best" | "high" | "medium" | "standard" | "small" | "flac";
   musicFolder: string;
-  theme: "dark" | "light";
+  theme: "dark" | "light" | "oled" | "forest" | "rose" | "ocean" | "graphite";
 };
 interface SettingsStore {
   getSettings(): Promise<AppSettings>;
@@ -285,7 +297,7 @@ No temporary stream URL belongs in settings.
 `library_entries()` returns typed entries containing stable Track metadata,
 favourite state, download status and offline availability; filesystem paths
 are not sent to the UI. `set_favourite({track, liked})` persists a like and
-enqueues a SoundCloud download. `retry_download({id})` retries a failed or
+enqueues a download for the track's online source. `retry_download({id})` retries a failed or
 missing file. `scan_library()` imports supported local audio from the configured
 folder. `play_library_track({generation,id,volume})` opens only an indexed file
 and uses the existing playback generation/owned mpv lifecycle.
@@ -315,6 +327,10 @@ links are neither persisted nor exposed to the interface. See decision 0010.
 the UI thread. `install_runtime({installSystem: boolean, ffmpeg: boolean})`
 returns the same status. `RuntimeStatus` contains `supported`, `ytDlp`, `mpv`,
 `ffmpeg`, and `canInstallPackages`, all booleans; it never exposes local paths.
+The additive `youtubeJs` boolean reports Deno/Node presence on PATH, not their
+version. Settings displays this status on Windows as well as Linux. Explicit
+Linux setup refreshes the pinned managed yt-dlp even when an extractor is
+already present; restart is required because source clients snapshot its path.
 Only Linux x86_64 supports in-app installation. Missing tools are shown on
 startup and status remains available in Settings.
 

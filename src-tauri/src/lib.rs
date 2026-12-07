@@ -671,7 +671,7 @@ async fn download_playlist(
         };
         let response = shell.application.playlist_tracks(
             PlaylistTracksRequest {
-                source: playlist.source.clone(),
+                source: playlist.source,
                 playlist_url: playlist.source_url.clone(),
             },
             &options,
@@ -1723,6 +1723,7 @@ mod tests {
                 SearchTracksRequest {
                     query: "hang".into(),
                     limit: None,
+                    source: Default::default(),
                 },
             )
         });
@@ -1752,6 +1753,7 @@ mod tests {
                     SearchTracksRequest {
                         query: "empty".into(),
                         limit: None,
+                        source: Default::default(),
                     }
                 )
                 .unwrap()
@@ -1950,6 +1952,33 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "Requires network, FUZZY_YTDLP, FUZZY_MPV and a permitted public media URL"]
+    fn live_public_media_play_stop() {
+        let source: fuzzy_application::Source = serde_json::from_value(serde_json::Value::String(
+            std::env::var("FUZZY_TEST_MEDIA_SOURCE").unwrap_or_else(|_| "youtube".into()),
+        ))
+        .unwrap();
+        let track_url = std::env::var("FUZZY_TEST_MEDIA_URL").expect("Set FUZZY_TEST_MEDIA_URL");
+        let shell = Shell::new();
+        shell
+            .play(1, ResolveTrackRequest { source, track_url })
+            .unwrap();
+        let start = Instant::now();
+        loop {
+            let status = shell.status().unwrap();
+            assert_ne!(status.state, "error", "{:?}", status.error);
+            if status.state == "playing" && status.position_ms > 1000 {
+                break;
+            }
+            assert!(start.elapsed() < Duration::from_secs(35));
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        shell.control.lock().unwrap().stop(2).unwrap();
+        assert_eq!(shell.status().unwrap().state, "stopped");
+        shell.shutdown();
+    }
+
+    #[test]
     #[ignore = "Requires network, yt-dlp, mpv and an audio output; may produce sound"]
     fn live_soundcloud_play_stop_replay() {
         let shell = Shell::new();
@@ -1959,6 +1988,7 @@ mod tests {
                 SearchTracksRequest {
                     query: "lofi hip hop".into(),
                     limit: Some(2),
+                    source: Default::default(),
                 },
             )
             .unwrap();

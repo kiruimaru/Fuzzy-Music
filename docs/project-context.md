@@ -1,6 +1,6 @@
 # Fuzzy Music Project Context
 
-**Last reviewed:** 2026-11-23
+**Last reviewed:** 2026-12-08
 **Status:** PRs #32-#35 merged; 0.2.1 published for Linux and Windows with in-app Linux runtime setup; published 0.1.0 assets remain unchanged
 
 ## Product
@@ -47,6 +47,15 @@ The frontend/Rust contract is documented in
 response formats inside the source adapter.
 
 ## Known state
+
+- 0.3.0 work adds reliable vertical volume, five persisted dark themes,
+  YouTube search/stream/download, and allowlisted public VK/Bandcamp/Vimeo
+  links. Existing SQLite source keys isolate equal IDs; schema 5 only bumps
+  the version marker to protect against incompatible older readers.
+  SoundCloud playlists/artists/radio remain unchanged. Runtime downloads are
+  pinned to verified yt-dlp 2026.12.06; YouTube also needs user-installed
+  Deno/Node. See decision 0021 and `../tasks/multisource-themes-volume.md` for
+  verification and publication status. Old release assets remain immutable.
 
 - [Release 0.2.1](https://github.com/kiruimaru/Fuzzy-Music/releases/tag/v0.2.1)
   is published as Latest at `5326c25`. Windows run `45197019327` and Linux run

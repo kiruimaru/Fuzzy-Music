@@ -1,14 +1,23 @@
 # Fuzzy Music
 
 Fuzzy Music is a university desktop music player project for Windows and Linux.
-The first release is intended to search public SoundCloud tracks and stream
-available audio without requiring users to obtain API keys manually.
+The player searches public SoundCloud and YouTube tracks and opens public
+VK, Bandcamp and Vimeo item links without manually supplied API keys.
 
 The repository includes a Rust SoundCloud adapter, a typed application API,
 and a Tauri 2 + React/TypeScript shell for search and mpv playback.
 See [desktop setup and verification](docs/shell-development.md).
 
-## Release 0.2.1
+## Release 0.3.0
+
+Adds vertical volume fixes, five dark themes, YouTube search/playback/downloads
+and public VK/Bandcamp/Vimeo links. See [0.3.0 notes](docs/releases/v0.3.0.md)
+for downloads, runtime requirements and limits. YouTube needs Deno 2.3+ or
+Node.js 22+ on PATH and a current yt-dlp with EJS. VK is public-link support,
+not VK Music account-library integration. Existing music files and favourites
+are retained. Publication status is recorded in the task context.
+
+## Previous Release 0.2.1
 
 [Download Linux x86_64 AppImage](https://github.com/kiruimaru/Fuzzy-Music/releases/download/v0.2.1/Fuzzy-Music-0.2.1-linux-x86_64.AppImage)
 or open the [0.2.1 release](https://github.com/kiruimaru/Fuzzy-Music/releases/tag/v0.2.1)
@@ -96,7 +105,7 @@ Session queue behavior and #22 acceptance are recorded in
 - Store favourite tracks and playlists, and application settings.
 
 User-created playlists and history are post-MVP work. Dark and light themes
-are available in settings.
+and five additional dark themes are available in settings.
 
 ## Architecture and stack
 

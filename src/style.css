@@ -34,6 +34,32 @@
   color-scheme: light;
 }
 
+:root[data-theme="oled"] {
+  --bg: #000; --panel: #090909; --panel-2: #191919; --line: #333;
+  --text: #f5f5f5; --muted: #aaa; --accent: #a5e8ca; --accent-2: #71d9ad;
+  --sidebar: #000; --player: #050505;
+}
+:root[data-theme="forest"] {
+  --bg: #0c1410; --panel: #141f19; --panel-2: #223029; --line: #384b40;
+  --text: #edf5ef; --muted: #acbcb0; --accent: #dfc889; --accent-2: #c9af66;
+  --sidebar: #101711; --player: #0f1814;
+}
+:root[data-theme="rose"] {
+  --bg: #170e13; --panel: #21161c; --panel-2: #35252e; --line: #503a45;
+  --text: #f7edf1; --muted: #c7acb8; --accent: #9fdbcd; --accent-2: #75c3b1;
+  --sidebar: #1b1117; --player: #1b1317;
+}
+:root[data-theme="ocean"] {
+  --bg: #0a1619; --panel: #102226; --panel-2: #203438; --line: #355259;
+  --text: #e9f4f4; --muted: #a4bec1; --accent: #f0b79a; --accent-2: #df9876;
+  --sidebar: #0c1c20; --player: #0b1a1d;
+}
+:root[data-theme="graphite"] {
+  --bg: #141414; --panel: #1d1d1d; --panel-2: #2b2b2b; --line: #454545;
+  --text: #f1f1f1; --muted: #b5b5b5; --accent: #e4c46d; --accent-2: #ceaa43;
+  --sidebar: #181818; --player: #161616;
+}
+
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; }
 body { margin: 0; background: var(--bg); }
@@ -145,6 +171,10 @@ body::before {
   color: inherit; font: inherit; padding: 8px 0;
 }
 .search input::placeholder { color: #6d7790; }
+.search select {
+  max-width: 150px; min-width: 0; border: 0; border-right: 1px solid var(--line);
+  background: var(--panel); color: var(--text); font: inherit; padding: 8px 4px;
+}
 
 button {
   font: inherit; cursor: pointer;
@@ -470,7 +500,14 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
     transform var(--motion-base) var(--ease-out),
     visibility 0s;
 }
-.volume-popup input[type="range"] { writing-mode: vertical-lr; direction: rtl; width: 20px; height: 120px; }
+.volume-slider { position: relative; width: 24px; height: 120px; flex: none; }
+/* Rotate a horizontal native range: WebKit versions disagree on writing-mode.
+   The input's logical width becomes its on-screen height, with 100 at the top. */
+.volume-popup input[type="range"] {
+  position: absolute; left: 50%; top: 50%; margin: 0;
+  width: 120px; height: 4px; writing-mode: horizontal-tb; direction: ltr;
+  transform: translate(-50%, -50%) rotate(-90deg);
+}
 .volume-popup output { min-width: 36px; text-align: center; }
 .queue-control { position: relative; flex: none; }
 .queue-popup {
@@ -562,6 +599,8 @@ input[type="range"]:disabled::-webkit-slider-thumb { cursor: default; }
 }
 
 @media (max-width: 560px) {
+  .search { flex-wrap: wrap; border-radius: 8px; padding: 6px 10px; }
+  .search select { flex: 1 0 100%; max-width: 100%; border-right: 0; border-bottom: 1px solid var(--line); }
   .results-head { display: none; }
   .results li { grid-template-columns: 40px minmax(0, 1fr) 22px 32px 32px 32px 32px; gap: 4px; padding: 8px 4px; }
   .results li .source-icon { width: 18px; height: 18px; }

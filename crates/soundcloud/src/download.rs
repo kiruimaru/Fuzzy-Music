@@ -32,6 +32,16 @@ impl SoundCloudClient {
                 "Invalid audio download request".into(),
             ));
         }
+        self.download_audio_inner(track_url, directory, quality, options)
+    }
+
+    pub(crate) fn download_audio_inner(
+        &self,
+        track_url: &str,
+        directory: &Path,
+        quality: DownloadQuality,
+        options: &RequestOptions,
+    ) -> Result<PathBuf, SoundCloudError> {
         let format = match quality {
             DownloadQuality::Best => "bestaudio/best",
             DownloadQuality::High => "bestaudio[abr<=320]/bestaudio/best",
@@ -43,6 +53,14 @@ impl SoundCloudClient {
         let mut command = Command::new(&self.executable);
         if let Some(network) = &self.network {
             network.apply(&mut command);
+        }
+        if crate::media::MediaSource::from_url(track_url)
+            == Some(crate::media::MediaSource::Youtube)
+        {
+            command.args(["--js-runtimes", "deno", "--js-runtimes", "node"]);
+        }
+        if crate::media::MediaSource::from_url(track_url).is_some() {
+            command.args(["--playlist-items", "1"]);
         }
         command.args([
             "--ignore-config",

@@ -13,6 +13,7 @@ pub struct RuntimeStatus {
     yt_dlp: bool,
     mpv: bool,
     ffmpeg: bool,
+    youtube_js: bool,
     can_install_packages: bool,
 }
 
@@ -22,6 +23,14 @@ pub fn status() -> RuntimeStatus {
         yt_dlp: available("FUZZY_YTDLP", "yt-dlp"),
         mpv: available("FUZZY_MPV", "mpv"),
         ffmpeg: dependencies::find_on_path("ffmpeg").is_some(),
+        youtube_js: ["deno", "node"].iter().any(|name| {
+            let executable = if cfg!(windows) {
+                format!("{name}.exe")
+            } else {
+                (*name).into()
+            };
+            dependencies::find_on_path(&executable).is_some()
+        }),
         can_install_packages: cfg!(target_os = "linux")
             && dependencies::find_on_path("pkexec").is_some()
             && package_manager().is_some(),
@@ -76,9 +85,7 @@ pub fn install(install_system: bool, ffmpeg: bool) -> Result<RuntimeStatus, AppE
     CANCELLED.store(false, Ordering::SeqCst);
     #[cfg(target_os = "linux")]
     {
-        if !status().yt_dlp {
-            download_extractor()?;
-        }
+        download_extractor()?;
         if install_system {
             install_packages(ffmpeg)?;
         }
@@ -212,20 +219,20 @@ fn download_extractor_to(directory: &std::path::Path) -> Result<(), AppError> {
     let files = [
         (
             "yt-dlp-LICENSE",
-            "https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.10.26/LICENSE",
+            "https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.12.06/LICENSE",
             "7e12e5df4bae12cb21581ba157ced20e1986a0508dd10d0e8a4ab9a4cf94e85c",
             1024 * 1024,
         ),
         (
             "yt-dlp-THIRD_PARTY_LICENSES.txt",
-            "https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.10.26/THIRD_PARTY_LICENSES.txt",
-            "472aefe951c7db35e1657c1d13fd337140511ed6f2b329205105ad441c5a02b7",
+            "https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.12.06/THIRD_PARTY_LICENSES.txt",
+            "510233b06ab5222b087d3384ac82ee3f369fde9991fb71e08175d88b72383584",
             4 * 1024 * 1024,
         ),
         (
             "yt-dlp",
-            "https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.26/yt-dlp_linux",
-            "767ba9dce7052aa196f8b12652f433d76de128ba168966fa84b6394d5e6c6795",
+            "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.06/yt-dlp_linux",
+            "babeaad74de6d6457ea026b3934fff8de57e0d65a353d93895957af07c427046",
             128 * 1024 * 1024,
         ),
     ];
@@ -337,7 +344,7 @@ mod tests {
         assert!(output.status.success());
         assert_eq!(
             String::from_utf8(output.stdout).unwrap().trim(),
-            "2026.10.26"
+            "2026.12.06"
         );
     }
 }

@@ -8,7 +8,12 @@ fn main() {
         std::process::exit(1);
     }
     let track = r#"{"id":"123","title":"Example","webpage_url":"https://soundcloud.com/a/b","duration":1.2346}"#;
-    if target.starts_with("scsearch") {
+    let track = if target.starts_with("ytsearch") || target.contains("youtube.com") {
+        track.replace("https://soundcloud.com/a/b", "https://www.youtube.com/watch?v=test")
+    } else if target.contains("vk.com") {
+        track.replace("https://soundcloud.com/a/b", "https://vk.com/video-1_2")
+    } else { track.into() };
+    if target.starts_with("scsearch") || target.starts_with("ytsearch") {
         println!("{{\"entries\":[{track}]}}");
     } else {
         println!("{}", track.replace("}", ",\"url\":\"https://audio.example/temporary\"}"));

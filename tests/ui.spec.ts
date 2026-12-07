@@ -1,6 +1,52 @@
 import { expect, test } from "@playwright/test";
 
 for (const width of [1000, 320]) {
+  test(`new sources, icons and dark themes at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 780 });
+    await page.addInitScript(() => {
+      let settings = { volume: 100, theme: "dark" };
+      Object.assign(window, { __TAURI_INTERNALS__: {
+        invoke: async (command: string, args?: { settings?: typeof settings; request?: { source: string } }) => {
+          if (command === "get_settings") return settings;
+          if (command === "update_settings") { settings = { ...settings, ...args?.settings }; return settings; }
+          if (command === "library_entries" || command === "playlist_entries") return [];
+          if (command === "runtime_status") return { supported: false, ytDlp: true, mpv: true, ffmpeg: true, youtubeJs: true };
+          if (command === "search_tracks") return { tracks: [{
+            id: "same", title: "Public media", author: "Example artist", source: args?.request?.source,
+            sourceUrl: "https://youtu.be/test", artworkUrl: null, durationMs: 60000, streamUrl: null,
+          }], nextPageToken: null };
+          if (command === "playback_status") return { generation: 0, state: "idle", volume: 100 };
+        },
+      } });
+    });
+    await page.goto("/");
+    for (const source of ["youtube", "vk", "bandcamp", "vimeo"]) {
+      await page.getByLabel("Music source").selectOption(source);
+      await page.getByLabel("Track or artist").fill(source === "youtube" ? "music" : "https://example.test/item");
+      await page.getByRole("button", { name: "Search", exact: true }).click();
+      await expect(page.getByText("Public media", { exact: true })).toBeVisible();
+      if (["youtube", "vk"].includes(source)) {
+        const icon = page.getByRole("img", { name: `Source: ${source === "youtube" ? "YouTube" : "VK"}` });
+        await expect(icon).toBeVisible();
+        await expect.poll(() => icon.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+      }
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+    await page.screenshot({ path: `test-results/sources-${width}.png`, fullPage: true });
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    const colors = new Set<string>();
+    for (const theme of ["oled", "forest", "rose", "ocean", "graphite"]) {
+      await page.getByLabel("Theme", { exact: true }).selectOption(theme);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      colors.add(await page.locator("body").evaluate(element => getComputedStyle(element).backgroundColor));
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await page.screenshot({ path: `test-results/theme-${theme}-${width}.png`, fullPage: true });
+    }
+    expect(colors.size).toBe(5);
+  });
+}
+
+for (const width of [1000, 320]) {
   test(`Linux runtime setup and consent at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 720 });
     await page.addInitScript(() => {
@@ -108,8 +154,26 @@ for (const viewport of [{ width: 1000, height: 720 }, { width: 320, height: 640 
     await expect(page.getByText("Playing", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Volume controls" }).hover();
     await expect(page.getByLabel("Volume", { exact: true })).toBeVisible();
+    const volume = page.getByLabel("Volume", { exact: true });
+    await expect(volume).toHaveAttribute("aria-orientation", "vertical");
+    await expect.poll(async () => {
+      const box = await volume.boundingBox();
+      return box ? box.height / box.width : 0;
+    }).toBeGreaterThan(10);
+    const bounds = (await volume.boundingBox())!;
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 8);
+    await page.mouse.down();
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height - 8, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(() => volume.inputValue().then(Number)).toBeLessThan(15);
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height - 8);
+    await page.mouse.down();
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 8, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(() => volume.inputValue().then(Number)).toBeGreaterThan(85);
+    await page.screenshot({ path: `test-results/volume-${viewport.width}.png`, fullPage: true });
     await page.getByLabel("Volume", { exact: true }).fill("40");
-    await page.getByLabel("Volume", { exact: true }).press("ArrowRight");
+    await page.getByLabel("Volume", { exact: true }).press("ArrowUp");
     await expect(page.locator(".volume output")).toHaveText("41%");
     await page.getByLabel("Position").fill("30000");
     await page.getByLabel("Position").press("ArrowRight");

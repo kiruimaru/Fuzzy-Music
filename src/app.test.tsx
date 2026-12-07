@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { App } from "./App";
 import { api, safeMessage, type LibraryEntry, type Playlist, type Track } from "./api";
-import { createMemorySettingsStore, type SettingsStore } from "./settings";
+import { createMemorySettingsStore, themes, type SettingsStore } from "./settings";
 
 vi.mock("./api", async (original) => ({
   ...await original<typeof import("./api")>(),
@@ -94,6 +94,38 @@ test("stale search success cannot replace newer results", async () => {
   await act(async () => old.resolve({ tracks: [track], nextPageToken: null }));
   expect(screen.queryByText("Example")).toBeNull();
   expect(screen.getByText("New result")).toBeTruthy();
+});
+
+test("all themes apply and persist through the settings port", async () => {
+  const settings = createMemorySettingsStore({ volume: 50, theme: "dark" });
+  render(<App settings={settings} />);
+  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+  for (const theme of themes) {
+    fireEvent.change(screen.getByLabelText("Theme"), { target: { value: theme } });
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe(theme));
+    expect((await settings.getSettings()).theme).toBe(theme);
+  }
+});
+
+test("YouTube selection cancels old search and forwards a typed source", async () => {
+  const old = deferred<{ tracks: Track[]; nextPageToken: null }>();
+  const youtube: Track = { ...track, source: "youtube", sourceUrl: "https://youtu.be/test", title: "YouTube song" };
+  vi.mocked(api.search).mockReturnValueOnce(old.promise).mockResolvedValueOnce({ tracks: [youtube], nextPageToken: null });
+  render(<App />);
+  search("old");
+  fireEvent.change(screen.getByLabelText("Music source"), { target: { value: "youtube" } });
+  search("new");
+  await screen.findByText("YouTube song", { exact: true });
+  expect(api.search).toHaveBeenLastCalledWith(expect.any(Number), "new", "youtube");
+  expect(screen.getByLabelText("Source: YouTube")).toBeTruthy();
+  old.resolve({ tracks: [track], nextPageToken: null });
+  await act(async () => { await old.promise; });
+  expect(screen.queryByText("Example", { exact: true })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Play YouTube song" }));
+  await waitFor(() => expect(api.play).toHaveBeenCalledWith(expect.any(Number), youtube, expect.anything()));
+  expect(api.play).toHaveBeenLastCalledWith(expect.any(Number), youtube, expect.objectContaining({ fresh: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Favourite YouTube song" }));
+  await waitFor(() => expect(api.favourite).toHaveBeenCalledWith(youtube, true));
 });
 
 test("clear and explicit cancel finish loading and ignore late errors", async () => {

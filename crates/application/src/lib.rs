@@ -1,4 +1,5 @@
 //! Synchronous application boundary. Run operations on a blocking worker, not the UI thread.
+use fuzzy_soundcloud::media::{MediaClient, MediaSource};
 pub use fuzzy_soundcloud::network::NetworkPolicy;
 pub use fuzzy_soundcloud::{CancellationToken, RequestOptions};
 use fuzzy_soundcloud::{SoundCloudClient, SoundCloudError};
@@ -17,11 +18,57 @@ pub struct Track {
     pub source_url: String,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum Source {
+    #[default]
     Soundcloud,
+    Youtube,
+    Vk,
+    Bandcamp,
+    Vimeo,
     Local,
+}
+
+impl Source {
+    pub fn media(self) -> Option<MediaSource> {
+        match self {
+            Self::Youtube => Some(MediaSource::Youtube),
+            Self::Vk => Some(MediaSource::Vk),
+            Self::Bandcamp => Some(MediaSource::Bandcamp),
+            Self::Vimeo => Some(MediaSource::Vimeo),
+            _ => None,
+        }
+    }
+
+    pub fn storage_key(self) -> &'static str {
+        match self {
+            Self::Soundcloud => "soundcloud",
+            Self::Youtube => "youtube",
+            Self::Vk => "vk",
+            Self::Bandcamp => "bandcamp",
+            Self::Vimeo => "vimeo",
+            Self::Local => "local",
+        }
+    }
+
+    pub fn accepts_url(self, value: &str) -> bool {
+        if let Some(source) = self.media() {
+            return MediaSource::from_url(value) == Some(source);
+        }
+        if self != Self::Soundcloud {
+            return false;
+        }
+        [
+            "https://soundcloud.com/",
+            "https://www.soundcloud.com/",
+            "https://m.soundcloud.com/",
+            "https://on.soundcloud.com/",
+        ]
+        .iter()
+        .any(|prefix| value.starts_with(prefix))
+            && !value.chars().any(char::is_whitespace)
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -29,6 +76,8 @@ pub enum Source {
 pub struct SearchTracksRequest {
     pub query: String,
     pub limit: Option<usize>,
+    #[serde(default)]
+    pub source: Source,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -268,6 +317,7 @@ impl From<fuzzy_soundcloud::Artist> for Artist {
 
 pub struct Application {
     soundcloud: SoundCloudClient,
+    media: MediaClient,
 }
 
 impl Application {
@@ -276,6 +326,9 @@ impl Application {
         request: SearchTracksRequest,
         options: &RequestOptions,
     ) -> Result<SearchTracksResponse, AppError> {
+        if request.source != Source::Soundcloud {
+            return self.search_media(request, options);
+        }
         let results = self.soundcloud.search_web_with_options(
             &request.query,
             request.limit.unwrap_or(30),
@@ -287,7 +340,32 @@ impl Application {
         })
     }
     pub fn new(soundcloud: SoundCloudClient) -> Self {
-        Self { soundcloud }
+        Self {
+            media: MediaClient::new(soundcloud.clone()),
+            soundcloud,
+        }
+    }
+
+    fn search_media(
+        &self,
+        request: SearchTracksRequest,
+        options: &RequestOptions,
+    ) -> Result<SearchTracksResponse, AppError> {
+        let source = request.source.media().ok_or_else(unsupported_source)?;
+        let tracks =
+            self.media
+                .search(source, &request.query, request.limit.unwrap_or(10), options)?;
+        Ok(SearchTracksResponse {
+            tracks: tracks
+                .into_iter()
+                .map(|track| {
+                    let mut track = Track::from(track);
+                    track.source = request.source;
+                    track
+                })
+                .collect(),
+            next_page_token: None,
+        })
     }
 
     pub fn search_tracks(
@@ -295,6 +373,9 @@ impl Application {
         request: SearchTracksRequest,
         options: &RequestOptions,
     ) -> Result<SearchTracksResponse, AppError> {
+        if request.source != Source::Soundcloud {
+            return self.search_media(request, options);
+        }
         let results = self.soundcloud.search_with_options(
             &request.query,
             request.limit.unwrap_or(10),
@@ -322,9 +403,16 @@ impl Application {
                     retryable: false,
                 });
             }
+            source => self.media.resolve(
+                source.media().ok_or_else(unsupported_source)?,
+                &request.track_url,
+                options,
+            )?,
         };
+        let mut track = Track::from(stream.track);
+        track.source = request.source;
         Ok(ResolveTrackResponse {
-            track: stream.track.into(),
+            track,
             stream_url: stream.url,
         })
     }
@@ -354,10 +442,10 @@ impl Application {
             Source::Soundcloud => self
                 .soundcloud
                 .playlist_tracks_with_options(&request.playlist_url, options)?,
-            Source::Local => {
+            _ => {
                 return Err(AppError {
                     code: ErrorCode::InvalidInput,
-                    message: "Local source playlists are not supported.".into(),
+                    message: "Playlists require SoundCloud.".into(),
                     retryable: false,
                 });
             }
@@ -383,10 +471,10 @@ impl Application {
             Source::Soundcloud => self
                 .soundcloud
                 .artist_tracks_with_options(&request.artist_url, options)?,
-            Source::Local => {
+            _ => {
                 return Err(AppError {
                     code: ErrorCode::InvalidInput,
-                    message: "Local source artists are not supported.".into(),
+                    message: "Artist catalogs require SoundCloud.".into(),
                     retryable: false,
                 });
             }
@@ -409,7 +497,7 @@ impl Application {
                 self.soundcloud
                     .related_tracks_with_options(&request.track_id, 25, options)?
             }
-            Source::Local => {
+            _ => {
                 return Err(AppError {
                     code: ErrorCode::InvalidInput,
                     message: "Radio needs a SoundCloud track.".into(),
@@ -420,6 +508,14 @@ impl Application {
         Ok(RelatedTracksResponse {
             tracks: tracks.into_iter().map(Track::from).collect(),
         })
+    }
+}
+
+fn unsupported_source() -> AppError {
+    AppError {
+        code: ErrorCode::InvalidInput,
+        message: "Unsupported source.".into(),
+        retryable: false,
     }
 }
 
@@ -580,6 +676,7 @@ mod tests {
         let search = || SearchTracksRequest {
             query: "music".into(),
             limit: None,
+            source: Default::default(),
         };
         let options = RequestOptions::default();
         options.cancellation.cancel();
@@ -611,7 +708,8 @@ mod tests {
             app.search_tracks(
                 SearchTracksRequest {
                     query: " ".into(),
-                    limit: Some(1)
+                    limit: Some(1),
+                    source: Default::default(),
                 },
                 &RequestOptions::default()
             )
@@ -624,7 +722,8 @@ mod tests {
                 app.search_tracks(
                     SearchTracksRequest {
                         query: "music".into(),
-                        limit: Some(limit)
+                        limit: Some(limit),
+                        source: Default::default(),
                     },
                     &RequestOptions::default()
                 )

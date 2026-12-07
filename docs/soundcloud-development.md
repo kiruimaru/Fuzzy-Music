@@ -55,8 +55,8 @@ cargo fmt --all --check
 
 ```bash
 mkdir -p tools
-curl --fail --location --output tools/yt-dlp_linux https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.26/yt-dlp_linux
-printf '%s  %s\n' '767ba9dce7052aa196f8b12652f433d76de128ba168966fa84b6394d5e6c6795' 'tools/yt-dlp_linux' | sha256sum --check
+curl --fail --location --output tools/yt-dlp_linux https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.06/yt-dlp_linux
+printf '%s  %s\n' 'babeaad74de6d6457ea026b3934fff8de57e0d65a353d93895957af07c427046' 'tools/yt-dlp_linux' | sha256sum --check
 # Продолжайте только при успешной проверке SHA-256.
 chmod +x tools/yt-dlp_linux
 cargo run --locked -p fuzzy-soundcloud --bin soundcloud-probe -- search 'lofi hip hop' --limit 5 --yt-dlp ./tools/yt-dlp_linux

@@ -14,6 +14,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             SearchTracksRequest {
                 query: "lofi".into(),
                 limit: Some(3),
+                source: Default::default(),
             },
             &options,
         )

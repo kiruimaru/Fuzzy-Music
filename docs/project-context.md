@@ -1,13 +1,13 @@
 # Fuzzy Music Project Context
 
 **Last reviewed:** 2026-12-08
-**Status:** PRs #32-#35 merged; 0.2.1 published for Linux and Windows with in-app Linux runtime setup; published 0.1.0 assets remain unchanged
+**Status:** 0.3.0 published for Linux and Windows at 06eeb88; release workflows, checksums, provenance and native Linux rendering verified; old releases unchanged
 
 ## Product
 
 Fuzzy Music is a Windows and Linux desktop player for searching and streaming
-publicly available SoundCloud tracks without requiring the user to manually
-obtain an API key.
+public SoundCloud and YouTube tracks and opening public VK, Bandcamp and Vimeo
+item links without manually supplied API keys.
 
 ## MVP
 
@@ -20,7 +20,8 @@ The first release must support:
 - local favourites;
 - persisted settings.
 
-Saved/custom playlists and history are post-MVP. Settings include dark and light themes.
+Saved/custom playlists and history are post-MVP. Settings include dark, light
+and five additional dark themes.
 Public source playlist discovery and playback are already implemented.
 
 ## Architecture
@@ -48,17 +49,26 @@ response formats inside the source adapter.
 
 ## Known state
 
-- 0.3.0 work adds reliable vertical volume, five persisted dark themes,
+- [Release 0.3.0](https://github.com/kiruimaru/Fuzzy-Music/releases/tag/v0.3.0)
+  is published as Latest at `06eeb88`. Linux run `47910956295` and Windows run
+  `47910956245` passed. All twelve assets were independently downloaded; six
+  SHA-256 pairs and source/executable provenance matched the tag. The downloaded
+  AppImage rendered a native window on this Arch desktop with extract-and-run
+  and the WebKit workaround; the isolated smoke instance was stopped.
+  This release adds reliable vertical volume, five persisted dark themes,
   YouTube search/stream/download, and allowlisted public VK/Bandcamp/Vimeo
   links. Existing SQLite source keys isolate equal IDs; schema 5 only bumps
   the version marker to protect against incompatible older readers.
   SoundCloud playlists/artists/radio remain unchanged. Runtime downloads are
   pinned to verified yt-dlp 2026.12.06; YouTube also needs user-installed
-  Deno/Node. See decision 0021 and `../tasks/multisource-themes-volume.md` for
-  verification and publication status. Old release assets remain immutable.
+  Deno/Node. Live YouTube and Bandcamp downloads, YouTube mpv progress/Stop and
+  SoundCloud search/play/Stop/replay passed. Public VK metadata/stream extraction
+  passed, not a download/listening check; the Vimeo probe timed out. Windows
+  execution and human listening remain unverified. See decision 0021 and
+  `../tasks/multisource-themes-volume.md`. Old release assets are unchanged.
 
 - [Release 0.2.1](https://github.com/kiruimaru/Fuzzy-Music/releases/tag/v0.2.1)
-  is published as Latest at `5326c25`. Windows run `45197019327` and Linux run
+  was the previous Latest at `5326c25`. Windows run `45197019327` and Linux run
   `45197019220` passed all jobs. All twelve assets were independently downloaded;
   six SHA256 sidecars, matching application commit/tree and Linux/Windows
   executable provenance passed. The downloaded AppImage opened a mapped native

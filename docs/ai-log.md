@@ -15,8 +15,12 @@ fresh external playback and bounded one-item extraction. Preserved SoundCloud
 web APIs, cancellation, timeout and download staging. Schema 5 only protects
 against older readers of new enum values. Updated verified yt-dlp/notices to
 2026.12.06, runtime status/update UI, thumbnail CSP and source contracts.
-Added main-branch CI and Chromium/WebKit checks; prepared immutable v0.3.0.
-No unrelated refactoring or existing release changes.
+Added main-branch CI and Chromium/WebKit checks. Fixed mobile popup stacking
+after CI exposed title animation intercepting the volume thumb; repeated
+desktop/mobile drags passed. Added WebM/MKV scan recognition and preserved
+working extractor overrides during consented system-package setup.
+Pushed main and published v0.3.0 at `06eeb88`. No unrelated refactoring or
+existing release changes.
 
 ### Checks
 
@@ -26,18 +30,19 @@ wrapper/APT/context/Bash checks and actionlint passed. Live Rust YouTube
 search/resolve/download, mpv progress/Stop, Bandcamp test-song download and
 digest-verified runtime/notices acquisition passed. WebKit used isolated
 temporary compatibility libraries, not host package modifications.
+Live SoundCloud search/Play/Stop/replay and public VK metadata/stream extraction
+passed; the Vimeo probe timed out. Linux release run `47910956295` and Windows
+release run `47910956245` passed. Independently downloaded twelve assets:
+six SHA-256 pairs and source/binary provenance matched the tag. The published
+AppImage rendered its native interface with isolated data and the documented
+WebKit workaround; the smoke instance was stopped.
 
 ### Next action
 
-Push main and new v0.3.0 tag, monitor Windows/Linux Actions and independently
-verify release payloads. Windows runtime execution, live VK/Vimeo and human
-listening remain unverified. See the task context for exact publication state.
-Main initially pushed at ac2e5d0; Linux CI failed in browser checks. Repeated
-local WebKit drags exposed title animation intercepting the mobile volume
-thumb; explicit popup stacking and hit-target assertions fixed ten repeated
-desktop/mobile drags. Added WebM/MKV scan recognition for downloaded containers.
-Preserved working extractor overrides during consented system-package setup;
-explicit extractor refresh still never replaces a user-owned override.
+Release work is complete; v0.3.0 is Latest. Do not move the tag or replace
+published assets. Windows execution, VK downloads, live Vimeo availability
+and human listening remain external acceptance checks, not successful tests.
+See the task context for publication evidence and runtime requirements.
 
 ## 2026-11-23 | Agent: Codex | Task: release-0.2.0
 

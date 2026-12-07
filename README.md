@@ -10,12 +10,19 @@ See [desktop setup and verification](docs/shell-development.md).
 
 ## Release 0.3.0
 
+[Download Linux x86_64 AppImage](https://github.com/kiruimaru/Fuzzy-Music/releases/download/v0.3.0/Fuzzy-Music-0.3.0-linux-x86_64.AppImage)
+or open the [0.3.0 release](https://github.com/kiruimaru/Fuzzy-Music/releases/tag/v0.3.0)
+for the Windows portable ZIP, checksums and corresponding sources.
+
 Adds vertical volume fixes, five dark themes, YouTube search/playback/downloads
 and public VK/Bandcamp/Vimeo links. See [0.3.0 notes](docs/releases/v0.3.0.md)
 for downloads, runtime requirements and limits. YouTube needs Deno 2.3+ or
 Node.js 22+ on PATH and a current yt-dlp with EJS. VK is public-link support,
 not VK Music account-library integration. Existing music files and favourites
-are retained. Publication status is recorded in the task context.
+are retained. Linux and Windows release workflows passed; all twelve published
+assets, six checksum pairs and binary/source provenance were independently
+verified. The downloaded AppImage rendered its native interface on Linux.
+Windows execution and human listening remain separate acceptance checks.
 
 ## Previous Release 0.2.1
 

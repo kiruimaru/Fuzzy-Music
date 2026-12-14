@@ -11,6 +11,7 @@ vi.mock("./api", async (original) => ({
     runtimeStatus: vi.fn().mockResolvedValue({ supported: false }),
     installRuntime: vi.fn(),
     search: vi.fn(), cancelSearch: vi.fn().mockResolvedValue(undefined),
+    searchAll: vi.fn(),
     play: vi.fn(), stop: vi.fn().mockResolvedValue(undefined),
     status: vi.fn().mockResolvedValue({ generation: 0, state: "idle" }),
     searchPlaylists: vi.fn(),
@@ -68,6 +69,8 @@ function search(query: string) {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(api.searchAll).mockImplementation((generation, query) =>
+    api.search(generation, query, "soundcloud"));
   vi.mocked(api.runtimeStatus).mockResolvedValue({
     supported: false, ytDlp: true, mpv: true, ffmpeg: true, canInstallPackages: false,
   });
@@ -94,6 +97,18 @@ test("stale search success cannot replace newer results", async () => {
   await act(async () => old.resolve({ tracks: [track], nextPageToken: null }));
   expect(screen.queryByText("Example")).toBeNull();
   expect(screen.getByText("New result")).toBeTruthy();
+});
+
+test("combined search uses the YouTube and SoundCloud command", async () => {
+  vi.mocked(api.searchAll).mockResolvedValue({
+    tracks: [track, { ...track, id: "yt-1", source: "youtube", title: "YouTube result" }],
+    nextPageToken: null,
+  });
+  render(<App />);
+  expect((screen.getByLabelText("Music source") as HTMLSelectElement).value).toBe("all");
+  search("music");
+  await screen.findByText("YouTube result");
+  expect(api.searchAll).toHaveBeenCalledWith(expect.any(Number), "music");
 });
 
 test("all themes apply and persist through the settings port", async () => {
@@ -211,6 +226,21 @@ test("playlist search and open reuse the same player", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Play Example" }));
   await waitFor(() => expect(api.play).toHaveBeenCalledTimes(1));
   expect(screen.getByText("Starting audio...")).toBeTruthy();
+});
+
+test("switching from an open playlist to Tracks clears playlist items", async () => {
+  vi.mocked(api.searchPlaylists).mockResolvedValue({ playlists: [playlist], nextPageToken: null });
+  vi.mocked(api.playlistTracks).mockResolvedValue({
+    playlist, tracks: [track], skippedTrackCount: 0,
+  });
+  render(<App />);
+  fireEvent.click(screen.getByRole("tab", { name: "Playlists" }));
+  fireEvent.change(screen.getByLabelText("Playlist name"), { target: { value: "chill" } });
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Open playlist Chill mix" }));
+  await screen.findByRole("button", { name: "Play Example" });
+  fireEvent.click(screen.getByRole("tab", { name: "Tracks" }));
+  expect(screen.queryByRole("button", { name: "Play Example" })).toBeNull();
 });
 
 test("playlist errors stay safe and do not show diagnostics", async () => {
@@ -569,10 +599,10 @@ test("unknown duration or unseekable streams disable the timeline", async () => 
   fireEvent.click(within(list).getByRole("button", { name: "Play queued Example" }));
   await screen.findByText("Playing");
   expect((screen.getByLabelText("Position") as HTMLInputElement).disabled).toBe(true);
-  expect(screen.getByText("0:01 / --:--")).toBeTruthy();
+  expect(screen.getByLabelText("Position").closest(".timeline")?.querySelector("output")?.textContent).toBe("0:01 / --:--");
   observed.durationMs = 180000;
   observed.seekable = false;
-  await screen.findByText("0:01 / 3:00");
+  await waitFor(() => expect(screen.getByLabelText("Position").closest(".timeline")?.querySelector("output")?.textContent).toBe("0:01 / 3:00"));
   expect((screen.getByLabelText("Position") as HTMLInputElement).disabled).toBe(true);
   expect(api.seek).not.toHaveBeenCalled();
 });

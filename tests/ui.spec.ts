@@ -11,7 +11,7 @@ for (const width of [1000, 320]) {
           if (command === "update_settings") { settings = { ...settings, ...args?.settings }; return settings; }
           if (command === "library_entries" || command === "playlist_entries") return [];
           if (command === "runtime_status") return { supported: false, ytDlp: true, mpv: true, ffmpeg: true, youtubeJs: true };
-          if (command === "search_tracks") return { tracks: [{
+          if (command === "search_tracks" || command === "search_tracks_all") return { tracks: [{
             id: "same", title: "Public media", author: "Example artist", source: args?.request?.source,
             sourceUrl: "https://youtu.be/test", artworkUrl: null, durationMs: 60000, streamUrl: null,
           }], nextPageToken: null };
@@ -20,13 +20,13 @@ for (const width of [1000, 320]) {
       } });
     });
     await page.goto("/");
-    for (const source of ["youtube", "vk", "bandcamp", "vimeo"]) {
+    for (const source of ["youtube", "bandcamp", "vimeo"]) {
       await page.getByLabel("Music source").selectOption(source);
       await page.getByLabel("Track or artist").fill(source === "youtube" ? "music" : "https://example.test/item");
       await page.getByRole("button", { name: "Search", exact: true }).click();
       await expect(page.getByText("Public media", { exact: true })).toBeVisible();
-      if (["youtube", "vk"].includes(source)) {
-        const icon = page.getByRole("img", { name: `Source: ${source === "youtube" ? "YouTube" : "VK"}` });
+      if (source === "youtube") {
+        const icon = page.getByRole("img", { name: "Source: YouTube" });
         await expect(icon).toBeVisible();
         await expect.poll(() => icon.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
       }
@@ -89,9 +89,9 @@ for (const viewport of [{ width: 1000, height: 720 }, { width: 320, height: 640 
             if (command === "get_settings" || command === "update_settings") return { volume: 100, downloadQuality: "best", musicFolder: "/music" };
             if (command === "library_entries") return [];
             if (command === "playlist_entries") return [];
-            if (command === "search_tracks") return {
+            if (command === "search_tracks" || command === "search_tracks_all") return {
               tracks: [{
-                id: "1", title: "A very long track title with Supercalifragilisticexpialidocious",
+                id: "1", title: "A very long track title with Supercalifragilisticexpialidocious and another exceptionally lengthy phrase to verify clipping",
                 author: "Example artist", source: "soundcloud",
                 sourceUrl: "https://soundcloud.com/a/b",
                 artworkUrl: null, durationMs: null, streamUrl: null,
@@ -152,18 +152,33 @@ for (const viewport of [{ width: 1000, height: 720 }, { width: 320, height: 640 
     await expect(page.getByText("Paused", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Resume", exact: true }).click();
     await expect(page.getByText("Playing", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Volume controls" }).hover();
+    const replay = page.getByRole("button", { name: "Play again", exact: true });
+    const volumeTrigger = page.getByRole("button", { name: "Volume controls" });
+    const replayBox = (await replay.boundingBox())!;
+    const volumeTriggerBox = (await volumeTrigger.boundingBox())!;
+    expect(replayBox.x + replayBox.width).toBeLessThan(volumeTriggerBox.x);
+    await volumeTrigger.hover();
     await expect(page.getByLabel("Volume", { exact: true })).toBeVisible();
     const volume = page.getByLabel("Volume", { exact: true });
     await expect(volume).toHaveAttribute("aria-orientation", "vertical");
     await page.locator(".volume-popup").evaluate(element =>
       Promise.all(element.getAnimations().map(animation => animation.finished)));
+    expect(await replay.evaluate(button => {
+      const { x, y, width, height } = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    })).toBe(true);
     await expect.poll(async () => {
       const box = await volume.boundingBox();
       return box ? box.height / box.width : 0;
     }).toBeGreaterThan(10);
     let bounds = (await volume.boundingBox())!;
-    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 8);
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 8, { steps: 20 });
+    await expect(volume).toBeVisible();
+    await page.mouse.wheel(0, 120);
+    await expect(volume).toHaveValue("95");
+    await expect(volume).not.toBeFocused();
+    await page.mouse.wheel(0, -120);
+    await expect(volume).toHaveValue("100");
     await page.mouse.down();
     await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height - 8, { steps: 8 });
     await page.mouse.up();
@@ -320,7 +335,7 @@ for (const width of [1000, 320]) {
           if (command === "get_settings") return { volume: 100, downloadQuality: "best", musicFolder: "/music" };
           if (command === "library_entries") return [];
           if (command === "playlist_entries") return [];
-          if (command === "search_tracks") return { tracks, nextPageToken: null };
+          if (command === "search_tracks" || command === "search_tracks_all") return { tracks, nextPageToken: null };
           if (command === "play_track") {
             if (!args.fresh) throw new Error("Session tracks must resolve fresh");
             status = {
@@ -347,6 +362,7 @@ for (const width of [1000, 320]) {
     await page.getByRole("button", { name: "Queue", exact: true }).click();
     const list = page.getByRole("region", { name: "Session queue" });
     await expect(list.getByRole("listitem")).toHaveCount(3);
+    await expect(list).toBeInViewport({ ratio: 1 });
     await list.getByRole("button", { name: "Play queued Queue track 1", exact: true }).click();
     await expect(page.getByText("Playing", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Previous track" })).toBeDisabled();
@@ -391,7 +407,7 @@ for (const width of [1000, 320]) {
         }) => {
           if (command === "get_settings") return { ...settings };
           if (command === "update_settings") return settings = { ...settings, ...args.settings };
-          if (command === "search_tracks") return { tracks: [track], nextPageToken: null };
+          if (command === "search_tracks" || command === "search_tracks_all") return { tracks: [track], nextPageToken: null };
           if (command === "set_favourite") { liked = args.liked; return; }
           if (command === "library_entries") return liked ? [{ id: 7, track, favourite: true, downloadState: "ready", error: null, availableOffline: true }] : [];
           if (command === "playlist_entries") return [];

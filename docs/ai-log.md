@@ -1179,4 +1179,44 @@ the minimal Tauri shell.
 - Added direct Linux download and release links to README. Task contexts retain
   remaining broad-platform and manual runtime-setup acceptance limits.
 
+## 2026-12-14 - Release UI and search fixes
+
+- Fixed the volume popup placement so the vertical slider opens above the
+  right-side levels group and does not cover Play again.
+- Background replacement now copies to a unique asset filename before
+  removing the previous copy, avoiding WebView asset caching after the first
+  change.
+- Registered the missing `search_tracks_all` Tauri command used by the
+  YouTube + SoundCloud search mode. Removed VK Music from the UI source picker
+  and source badges while retaining legacy public VK-link compatibility in the
+  Rust boundary and stored library data.
+- Added keyed content transition animation with reduced-motion handling and
+  updated frontend/browser fixtures for the new search contract.
+- Verification: 50 frontend tests, 12 Chromium UI scenarios, 44 Rust tests
+  (five ignored), production build, rustfmt and diff checks passed. WebKit
+  scenarios remain blocked by missing host `libicu74`/`libxml2` dependencies.
+
+## 2026-12-14 - Player control overlap
+
+- The player grid now reserves the intrinsic width of the volume and queue
+  controls. The desktop volume button previously overlapped Play again.
+- Browser playback scenarios check spacing and pointer access while the
+  volume popup is open at 1000 px and 320 px.
+
+## 2026-12-14 - Volume control with the mouse wheel
+
+- Scrolling over the volume controls changes playback volume in five-point
+  steps through the existing volume update and persistence path. The popup
+  stays open as the pointer crosses the gap above its button.
+- Browser playback scenarios exercise scrolling without focus before verifying
+  the existing slider drag and keyboard controls.
+
+## 2026-12-14 - Fuzzy Music 1.0.0 release preparation
+
+- Restored search result clearing when leaving a playlist, switching sources or
+  editing the query. The session queue opens above the player and its browser
+  scenarios verify that the whole popup is in the viewport before clicking.
+- Aligned the package, lockfile, Tauri and Rust application versions at `1.0.0`
+  and added download links and release notes for the tagged build.
+
 

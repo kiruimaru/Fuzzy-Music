@@ -8,7 +8,7 @@ use fuzzy_application::{
     AppError, Application, ArtistTracksRequest, ArtistTracksResponse, CancellationToken, ErrorCode,
     PlaylistTracksRequest, PlaylistTracksResponse, RelatedTracksRequest, RelatedTracksResponse,
     RequestOptions, ResolveTrackRequest, SearchPlaylistsRequest, SearchPlaylistsResponse,
-    SearchTracksRequest, SearchTracksResponse,
+    SearchTracksRequest, SearchTracksResponse, Source,
 };
 use fuzzy_soundcloud::SoundCloudClient;
 use serde::Serialize;
@@ -18,6 +18,7 @@ use std::{
         Arc, Condvar, Mutex,
         atomic::{AtomicUsize, Ordering},
     },
+    time::{SystemTime, UNIX_EPOCH},
 };
 use tauri::Manager;
 
@@ -242,15 +243,73 @@ impl Shell {
             options
         };
         let _active = Active(self);
-        #[cfg(not(test))]
-        let result = self.application.search_tracks_fast(request, &options);
-        #[cfg(test)]
-        let result = self.application.search_tracks(request, &options);
+        let result = self.search_source(request, &options);
         let control = self.control.lock().map_err(|_| internal())?;
         if !control.search.current(generation) || control.closed {
             return Err(cancelled());
         }
         result
+    }
+
+    fn search_all(&self, generation: u64, query: String) -> Result<SearchTracksResponse, AppError> {
+        let options = {
+            let mut control = self.control.lock().map_err(|_| internal())?;
+            if control.closed {
+                return Err(cancelled());
+            }
+            let options = control.search.begin(generation)?;
+            control.active += 1;
+            options
+        };
+        let _active = Active(self);
+        let soundcloud_request = SearchTracksRequest {
+            query: query.clone(),
+            limit: Some(30),
+            source: Source::Soundcloud,
+        };
+        let youtube_request = SearchTracksRequest {
+            query,
+            limit: Some(10),
+            source: Source::Youtube,
+        };
+        let (soundcloud, youtube) = std::thread::scope(|scope| {
+            let soundcloud = scope.spawn(|| self.search_source(soundcloud_request, &options));
+            let youtube = scope.spawn(|| self.search_source(youtube_request, &options));
+            (soundcloud.join(), youtube.join())
+        });
+        let soundcloud = soundcloud.unwrap_or_else(|_| Err(internal()));
+        let youtube = youtube.unwrap_or_else(|_| Err(internal()));
+        let control = self.control.lock().map_err(|_| internal())?;
+        if !control.search.current(generation) || control.closed {
+            return Err(cancelled());
+        }
+        drop(control);
+        match (soundcloud, youtube) {
+            (Ok(soundcloud), Ok(youtube)) => {
+                let tracks = interleave_tracks(soundcloud.tracks, youtube.tracks);
+                Ok(SearchTracksResponse {
+                    tracks,
+                    next_page_token: None,
+                })
+            }
+            (Ok(response), Err(_)) | (Err(_), Ok(response)) => Ok(response),
+            (Err(soundcloud), Err(_)) => Err(soundcloud),
+        }
+    }
+
+    fn search_source(
+        &self,
+        request: SearchTracksRequest,
+        options: &RequestOptions,
+    ) -> Result<SearchTracksResponse, AppError> {
+        #[cfg(not(test))]
+        {
+            self.application.search_tracks_fast(request, options)
+        }
+        #[cfg(test)]
+        {
+            self.application.search_tracks(request, options)
+        }
     }
 
     fn search_playlists(
@@ -595,6 +654,23 @@ impl Shell {
     }
 }
 
+fn interleave_tracks(
+    soundcloud: Vec<fuzzy_application::Track>,
+    youtube: Vec<fuzzy_application::Track>,
+) -> Vec<fuzzy_application::Track> {
+    let count = soundcloud.len().max(youtube.len());
+    let mut tracks = Vec::with_capacity(soundcloud.len() + youtube.len());
+    for index in 0..count {
+        if let Some(track) = soundcloud.get(index) {
+            tracks.push(track.clone());
+        }
+        if let Some(track) = youtube.get(index) {
+            tracks.push(track.clone());
+        }
+    }
+    tracks
+}
+
 #[tauri::command]
 async fn get_settings(
     library: tauri::State<'_, LibraryState>,
@@ -777,12 +853,6 @@ async fn choose_background_image(app: tauri::AppHandle) -> Result<Option<String>
             .map_err(|_| library::storage_error())?
             .join("background");
         std::fs::create_dir_all(&directory).map_err(|_| library::storage_error())?;
-        for entry in std::fs::read_dir(&directory)
-            .map_err(|_| library::storage_error())?
-            .flatten()
-        {
-            let _ = std::fs::remove_file(entry.path());
-        }
         let extension = source
             .extension()
             .and_then(|value| value.to_str())
@@ -794,8 +864,20 @@ async fn choose_background_image(app: tauri::AppHandle) -> Result<Option<String>
                         .all(|character| character.is_ascii_alphanumeric())
             })
             .unwrap_or_else(|| "image".into());
-        let target = directory.join(format!("background.{extension}"));
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(|_| library::storage_error())?
+            .as_nanos();
+        let target = directory.join(format!("background-{stamp}.{extension}"));
         std::fs::copy(&source, &target).map_err(|_| library::storage_error())?;
+        for entry in std::fs::read_dir(&directory)
+            .map_err(|_| library::storage_error())?
+            .flatten()
+        {
+            if entry.path() != target {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
         Ok(Some(target.to_string_lossy().into_owned()))
     })
     .await
@@ -1071,6 +1153,16 @@ async fn search_tracks(
 }
 
 #[tauri::command]
+async fn search_tracks_all(
+    shell: tauri::State<'_, Arc<Shell>>,
+    generation: u64,
+    query: String,
+) -> Result<SearchTracksResponse, AppError> {
+    let shell = shell.inner().clone();
+    worker(move || shell.search_all(generation, query)).await
+}
+
+#[tauri::command]
 async fn cancel_search(
     shell: tauri::State<'_, Arc<Shell>>,
     generation: u64,
@@ -1333,6 +1425,7 @@ pub fn run() {
             choose_background_image,
             clear_background_image,
             search_tracks,
+            search_tracks_all,
             cancel_search,
             search_playlists,
             playlist_tracks,

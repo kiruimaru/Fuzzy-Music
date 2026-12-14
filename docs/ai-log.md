@@ -1,4 +1,41 @@
 # AI Work Log
+## 2026-12-15 | Agent: Codex | Task: v1.0.0 hotfix publication
+
+### Goal
+
+Publish the Arch fix alongside the original v1.0.0 assets.
+
+### Changed
+
+Integrated on top of the published main commit. Keep the tag and binaries intact.
+
+### Checks
+
+Version check, Linux wrapper tests and diff checks passed. Verify release assets after push.
+
+
+## 2026-12-15 | Agent: Codex | Task: linux-runtime-bootstrap
+
+### Goal
+
+Prepare Arch playback and defense documents.
+
+### Changed
+
+Added explicit Arch package setup and local output check. Aligned Linux
+tool detection with wrappers, isolated wrapper tests and surfaced missing JS.
+Linked the supplied report and slides without changing the app version.
+
+### Checks
+
+Shell tests passed (44, five ignored), live SoundCloud replay passed separately.
+Vitest passed 101 tests across both local checkouts. Frontend and Tauri debug
+builds, wrapper tests, rustfmt, Office archive integrity and PipeWire probe passed.
+The stripped demo ran for four seconds before timeout on CachyOS.
+
+### Remaining
+
+Clean Arch installation, YouTube and listening on the target machine remain unverified.
 
 ## 2026-12-08 | Agent: Codex | Task: multisource-themes-volume
 

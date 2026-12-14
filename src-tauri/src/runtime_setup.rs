@@ -41,6 +41,13 @@ fn available(variable: &str, name: &str) -> bool {
     #[cfg(target_os = "linux")]
     if std::env::var_os(variable).is_none() {
         return dependencies::find_on_path(name).is_some()
+            || std::env::var_os("APPIMAGE")
+                .map(std::path::PathBuf::from)
+                .is_some_and(|app| {
+                    app.parent().is_some_and(|dir| {
+                        dependencies::is_executable(&dir.join("tools").join(name))
+                    })
+                })
             || (name == "yt-dlp"
                 && dependencies::runtime_directory()
                     .is_some_and(|directory| dependencies::is_executable(&directory.join(name))));

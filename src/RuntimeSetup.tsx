@@ -16,7 +16,7 @@ export function RuntimeSetup({ settings = false }: { settings?: boolean }) {
     return () => { active = false; };
   }, []);
 
-  if (!status || (!settings && (!status.supported || (status.ytDlp && status.mpv)))) return null;
+  if (!status || (!settings && (!status.supported || (status.ytDlp && status.mpv && status.youtubeJs !== false)))) return null;
 
   async function install() {
     setBusy(true);
@@ -59,7 +59,7 @@ export function RuntimeSetup({ settings = false }: { settings?: boolean }) {
     </div>
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
-    {settings && status.youtubeJs === false && <p role="alert">YouTube requires Deno 2.3+ or Node.js 22+ on PATH. Install one and restart the app.</p>}
+    {status.youtubeJs === false && <p role="alert">YouTube requires Deno 2.3+ or Node.js 22+ on PATH. Install one and restart the app.</p>}
     {status.supported && !status.canInstallPackages && !status.mpv && <p role="alert">Install mpv with your distribution's package manager.</p>}
   </section>;
 }

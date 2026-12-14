@@ -1,5 +1,7 @@
 # Fuzzy Music
 
+[Подготовка к защите на Arch Linux](docs/defense/README.md) · [Отчёт](docs/defense/report.docx) · [Презентация](docs/defense/slides.pptx)
+
 Fuzzy Music is a university desktop music player project for Windows and Linux.
 The player searches public SoundCloud and YouTube tracks and opens public
 VK, Bandcamp and Vimeo item links without manually supplied API keys.
@@ -8,7 +10,7 @@ The repository includes a Rust SoundCloud adapter, a typed application API,
 and a Tauri 2 + React/TypeScript shell for search and mpv playback.
 See [desktop setup and verification](docs/shell-development.md).
 
-## Release 1.0.0
+## Release 1.0.0 · [Arch Linux hotfix](docs/defense/README.md)
 
 [Download the Linux x86_64 AppImage](https://github.com/kiruimaru/Fuzzy-Music/releases/download/v1.0.0/Fuzzy-Music-1.0.0-linux-x86_64.AppImage)
 or open the [1.0.0 release](https://github.com/kiruimaru/Fuzzy-Music/releases/tag/v1.0.0)

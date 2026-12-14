@@ -59,3 +59,9 @@ test("Windows settings show the YouTube runtime requirement without Linux instal
   expect(screen.queryByRole("checkbox")).toBeNull();
   expect(screen.queryByRole("button", { name: "Update yt-dlp" })).toBeNull();
 });
+
+test("startup explains missing YouTube support even with mpv and extractor installed", async () => {
+  vi.mocked(api.runtimeStatus).mockResolvedValue({ ...missing, ytDlp: true, mpv: true, ffmpeg: true, youtubeJs: false });
+  render(<RuntimeSetup />);
+  expect((await screen.findByRole("alert")).textContent).toContain("Deno");
+});

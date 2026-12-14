@@ -22,7 +22,7 @@ pub fn executable(variable: &str, name: &str) -> PathBuf {
             && let Some(directory) = runtime_directory()
         {
             let managed = directory.join(name);
-            if managed.is_file() || find_on_path(name).is_none() {
+            if is_executable(&managed) || find_on_path(name).is_none() {
                 return managed;
             }
         }

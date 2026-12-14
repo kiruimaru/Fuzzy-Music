@@ -1,5 +1,7 @@
 # Linux AppImage
 
+[Arch Linux playback check and installation](defense/README.md)
+
 The Linux release workflow builds x86_64 AppImages on Ubuntu 22.04 from each
 new release tag. The additional-assets workflow remains for older releases.
 The AppImage is unsigned; compatibility on every Linux distribution is not

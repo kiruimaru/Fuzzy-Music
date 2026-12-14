@@ -3,6 +3,8 @@ set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/.." && pwd)
 stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
+export XDG_DATA_HOME="$stage/empty-data"
+unset APPIMAGE
 mkdir -p "$stage/app with spaces/tools" "$stage/mounted/usr/bin/tools" "$stage/host"
 for tool in mpv yt-dlp; do
   install -m755 "$root/scripts/linux-runtime-tool.sh" "$stage/mounted/usr/bin/tools/$tool"

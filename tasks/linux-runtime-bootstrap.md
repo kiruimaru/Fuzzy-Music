@@ -100,3 +100,12 @@ Downloaded yt-dlp and verified its executable and both license SHA256 hashes; mp
   live search, audible playback and privileged clean-machine setup need acceptance.
 - Publication is complete; see `release-0.2.0.md` for 0.2.1 workflow and artifact
   verification results.
+
+## 2026-12-15 Arch demo hotfix
+
+Fixed executable fallback and AppImage adjacent tool detection. Added the Arch
+installer and silent output probe, startup JS warning and defense materials.
+CachyOS passed local PipeWire and live SoundCloud play/stop/replay. Verify
+pacman installation, YouTube and audible output on the presentation machine.
+
+The 1.0.0 hotfix adds a separate Arch installer and source archive to the existing release. Preserve the tag and original binaries.

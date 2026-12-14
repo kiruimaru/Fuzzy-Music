@@ -563,6 +563,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
     transform var(--motion-base) var(--ease-out),
     visibility 0s;
 }
+.volume-popup::after {
+  content: ""; position: absolute; inset-inline: 0; top: 100%; height: 8px;
+}
 .volume-slider { position: relative; width: 24px; height: 120px; flex: none; }
 /* Rotate a horizontal native range: WebKit versions disagree on writing-mode.
    The input's logical width becomes its on-screen height, with 100 at the top. */

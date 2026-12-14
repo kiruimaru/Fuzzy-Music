@@ -28,6 +28,8 @@ source picker, and animate view changes.
 
 - The volume popup opens above the levels group. The player reserves the full
   width of the volume and queue controls, keeping them clear of Play again.
+- The mouse wheel adjusts volume in five-point steps when hovering over the
+  volume button or slider. Moving from the button to the slider keeps it open.
 - Background copies receive unique filenames before the previous copy is
   removed, preventing WebView asset URL reuse.
 - Registered the combined search command and added frontend coverage.

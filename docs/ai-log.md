@@ -1203,4 +1203,12 @@ the minimal Tauri shell.
 - Browser playback scenarios check spacing and pointer access while the
   volume popup is open at 1000 px and 320 px.
 
+## 2026-12-14 - Volume control with the mouse wheel
+
+- Scrolling over the volume controls changes playback volume in five-point
+  steps through the existing volume update and persistence path. The popup
+  stays open as the pointer crosses the gap above its button.
+- Browser playback scenarios exercise scrolling without focus before verifying
+  the existing slider drag and keyboard controls.
+
 

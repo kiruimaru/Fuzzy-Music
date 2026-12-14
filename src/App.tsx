@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
 import { api, backgroundUrl, isLibraryTooNew, safeMessage, type ArtistTracks, type LibraryEntry, type OnlineSource, type Playlist, type PlaylistEntry, type Track } from "./api";
 import { Download, FolderOpen, Heart, Library, ListMusic, ListPlus, Music2, Radio, RefreshCw, RotateCcw, Search, Settings2, SkipBack, SkipForward, Trash2, Volume2, X } from "lucide-react";
 import { settingsStore, validVolume, type AppSettings, type SettingsStore } from "./settings";
@@ -142,6 +142,7 @@ export function App({ settings = settingsStore }: { settings?: SettingsStore }) 
   const [seekable, setSeekable] = useState(false);
   const [seekDraft, setSeekDraft] = useState<number | null>(null);
   const [volumeDraft, setVolumeDraft] = useState<number | null>(null);
+  const volumeControlRef = useRef<HTMLDivElement>(null);
   const [controlling, setControlling] = useState(false);
   const active = playback === "playing" || playback === "paused";
   const [queue, setQueue] = useState<Track[]>([]);
@@ -767,6 +768,21 @@ export function App({ settings = settingsStore }: { settings?: SettingsStore }) 
     })();
   }
 
+  const changeVolumeWithWheel = useEffectEvent((event: WheelEvent) => {
+    if (!active || event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+    event.preventDefault();
+    const current = volumeDraft ?? volume;
+    const next = Math.max(0, Math.min(100, Math.round(current) - 5 * Math.sign(event.deltaY)));
+    if (next !== current) changeVolume(next);
+  });
+
+  useEffect(() => {
+    const element = volumeControlRef.current;
+    function onWheel(event: WheelEvent) { changeVolumeWithWheel(event); }
+    element?.addEventListener("wheel", onWheel, { passive: false });
+    return () => element?.removeEventListener("wheel", onWheel);
+  }, []);
+
   async function updatePreferences(patch: Partial<AppSettings>) {
     try {
       const updated = await settings.updateSettings(patch);
@@ -1335,7 +1351,7 @@ export function App({ settings = settingsStore }: { settings?: SettingsStore }) 
         </div>
 
         <div className="levels">
-        <div className="volume">
+        <div className="volume" ref={volumeControlRef}>
           <button className="volume-trigger icon-btn" aria-label="Volume controls" title="Volume"><Volume2 /><span>{Math.round(volumeDraft ?? volume)}%</span></button>
           <div className="volume-popup">
           <label htmlFor="volume" className="sr-only">Volume</label>

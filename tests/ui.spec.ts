@@ -172,7 +172,13 @@ for (const viewport of [{ width: 1000, height: 720 }, { width: 320, height: 640 
       return box ? box.height / box.width : 0;
     }).toBeGreaterThan(10);
     let bounds = (await volume.boundingBox())!;
-    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 8);
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 8, { steps: 20 });
+    await expect(volume).toBeVisible();
+    await page.mouse.wheel(0, 120);
+    await expect(volume).toHaveValue("95");
+    await expect(volume).not.toBeFocused();
+    await page.mouse.wheel(0, -120);
+    await expect(volume).toHaveValue("100");
     await page.mouse.down();
     await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height - 8, { steps: 8 });
     await page.mouse.up();

@@ -1,0 +1,33 @@
+name: Publish v1.0.0 Arch hotfix
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/arch-hotfix.yml]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == '9ed832c65b19afe58a85525eb1a696fe3bbe63d6'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          test "$(git rev-list -1 v1.0.0)" = "${{ github.event.before }}"
+          test "$(git rev-parse HEAD^)" = "48b5ed12ac4e3f32922d66b868c624b96df357aa"
+          bash -n scripts/arch-playback.sh
+          bash scripts/test-linux-runtime.sh
+          mkdir assets
+          cp scripts/arch-playback.sh assets/
+          git archive --prefix=Fuzzy-Music-1.0.0-hotfix/ -o assets/Fuzzy-Music-1.0.0-hotfix-source.zip HEAD^
+          (cd assets && sha256sum arch-playback.sh *.zip > hotfix-SHA256SUMS.txt)
+          gh release upload v1.0.0 assets/*
+          sed -n '/^## Hotfix/,$p' docs/releases/v1.0.0.md > notes
+          echo >> notes
+          gh release view v1.0.0 --json body --jq .body >> notes
+          gh release edit v1.0.0 --title 'Fuzzy Music 1.0.0 — Arch Linux Hotfix' --notes-file notes

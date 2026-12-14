@@ -8,7 +8,17 @@ The repository includes a Rust SoundCloud adapter, a typed application API,
 and a Tauri 2 + React/TypeScript shell for search and mpv playback.
 See [desktop setup and verification](docs/shell-development.md).
 
-## Release 0.3.0
+## Release 1.0.0
+
+[Download the Linux x86_64 AppImage](https://github.com/kiruimaru/Fuzzy-Music/releases/download/v1.0.0/Fuzzy-Music-1.0.0-linux-x86_64.AppImage)
+or open the [1.0.0 release](https://github.com/kiruimaru/Fuzzy-Music/releases/tag/v1.0.0)
+for the Windows portable ZIP, checksums and corresponding sources.
+
+This release adds combined YouTube and SoundCloud track search, an updated
+player, mouse-wheel volume controls and immediate background replacement.
+See the [1.0.0 notes](docs/releases/v1.0.0.md) for setup and compatibility.
+
+## Previous Release 0.3.0
 
 [Download Linux x86_64 AppImage](https://github.com/kiruimaru/Fuzzy-Music/releases/download/v0.3.0/Fuzzy-Music-0.3.0-linux-x86_64.AppImage)
 or open the [0.3.0 release](https://github.com/kiruimaru/Fuzzy-Music/releases/tag/v0.3.0)

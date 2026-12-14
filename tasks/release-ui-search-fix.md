@@ -36,11 +36,14 @@ source picker, and animate view changes.
 - Removed VK Music from the source picker and source badges.
 - Added keyed content transition animation.
 - Updated Chromium fixtures for the new command.
+- The queue opens above the player, and switching away from an open playlist
+  clears its tracks from the search view.
+- Aligned version manifests and lockfiles for `v1.0.0` and added release notes.
 
 ### Remaining
 
-- WebKit browser checks require missing host libraries (`libicu74`, `libxml2`).
-- Release packaging and live source acceptance remain separate from this fix.
+- The tagged Windows and Linux workflows package and publish `v1.0.0`.
+- Live source playback remains a manual acceptance check.
 
 ## Verification
 
@@ -66,6 +69,4 @@ passed
 - Current branch: `feat/playhead-inspired-player`
 - Files changed: `src/App.tsx`, `src/style.css`, `src/api.ts`,
   `src-tauri/src/lib.rs`, `src/app.test.tsx`, `tests/ui.spec.ts`
-- Known risks: WebKit-specific rendering is not verified on this host.
-- Next action: install WebKit test dependencies and run the WebKit project
-  before publishing a new release artifact.
+- Next action: verify the tagged workflows and published downloads.

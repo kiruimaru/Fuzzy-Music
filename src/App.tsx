@@ -401,6 +401,8 @@ export function App({ settings = settingsStore }: { settings?: SettingsStore }) 
     setQuery(value);
     setSearchState("idle");
     setSearchError("");
+    setTracks([]);
+    setPlaylists([]);
     setOpenPlaylist(null);
     setOpenArtist(null);
     setArtistError("");
@@ -417,6 +419,8 @@ export function App({ settings = settingsStore }: { settings?: SettingsStore }) 
     setArtistError("");
     setSearchState("idle");
     setSearchError("");
+    setTracks([]);
+    setPlaylists([]);
     void api.cancelSearch(++searchGeneration.current).catch(() => {});
     void api.cancelPlaylists(++playlistGeneration.current).catch(() => {});
     void api.cancelArtists(++artistGeneration.current).catch(() => {});
@@ -1005,9 +1009,7 @@ export function App({ settings = settingsStore }: { settings?: SettingsStore }) 
       {(view === "tracks" || view === "playlists") && <form className="search" onSubmit={search}>
         {view === "tracks" && <select aria-label="Music source" value={source} onChange={event => {
           setSource(event.target.value as OnlineSource | "all");
-          setSearchState("idle");
-          setSearchError("");
-          void api.cancelSearch(++searchGeneration.current).catch(() => {});
+          changeQuery(query);
         }}>
           <option value="all">YouTube + SoundCloud</option>
           <option value="soundcloud">SoundCloud</option>

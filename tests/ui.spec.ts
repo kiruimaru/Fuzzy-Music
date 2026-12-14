@@ -362,6 +362,7 @@ for (const width of [1000, 320]) {
     await page.getByRole("button", { name: "Queue", exact: true }).click();
     const list = page.getByRole("region", { name: "Session queue" });
     await expect(list.getByRole("listitem")).toHaveCount(3);
+    await expect(list).toBeInViewport({ ratio: 1 });
     await list.getByRole("button", { name: "Play queued Queue track 1", exact: true }).click();
     await expect(page.getByText("Playing", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Previous track" })).toBeDisabled();

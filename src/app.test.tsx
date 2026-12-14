@@ -228,6 +228,21 @@ test("playlist search and open reuse the same player", async () => {
   expect(screen.getByText("Starting audio...")).toBeTruthy();
 });
 
+test("switching from an open playlist to Tracks clears playlist items", async () => {
+  vi.mocked(api.searchPlaylists).mockResolvedValue({ playlists: [playlist], nextPageToken: null });
+  vi.mocked(api.playlistTracks).mockResolvedValue({
+    playlist, tracks: [track], skippedTrackCount: 0,
+  });
+  render(<App />);
+  fireEvent.click(screen.getByRole("tab", { name: "Playlists" }));
+  fireEvent.change(screen.getByLabelText("Playlist name"), { target: { value: "chill" } });
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Open playlist Chill mix" }));
+  await screen.findByRole("button", { name: "Play Example" });
+  fireEvent.click(screen.getByRole("tab", { name: "Tracks" }));
+  expect(screen.queryByRole("button", { name: "Play Example" })).toBeNull();
+});
+
 test("playlist errors stay safe and do not show diagnostics", async () => {
   vi.mocked(api.searchPlaylists).mockRejectedValue({ code: "source_unavailable", message: "SECRET" });
   render(<App />);

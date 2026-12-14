@@ -1211,4 +1211,12 @@ the minimal Tauri shell.
 - Browser playback scenarios exercise scrolling without focus before verifying
   the existing slider drag and keyboard controls.
 
+## 2026-12-14 - Fuzzy Music 1.0.0 release preparation
+
+- Restored search result clearing when leaving a playlist, switching sources or
+  editing the query. The session queue opens above the player and its browser
+  scenarios verify that the whole popup is in the viewport before clicking.
+- Aligned the package, lockfile, Tauri and Rust application versions at `1.0.0`
+  and added download links and release notes for the tagged build.
+
 

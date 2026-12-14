@@ -1179,4 +1179,21 @@ the minimal Tauri shell.
 - Added direct Linux download and release links to README. Task contexts retain
   remaining broad-platform and manual runtime-setup acceptance limits.
 
+## 2026-12-14 - Release UI and search fixes
+
+- Fixed the volume popup placement so the vertical slider opens above the
+  right-side levels group and does not cover Play again.
+- Background replacement now copies to a unique asset filename before
+  removing the previous copy, avoiding WebView asset caching after the first
+  change.
+- Registered the missing `search_tracks_all` Tauri command used by the
+  YouTube + SoundCloud search mode. Removed VK Music from the UI source picker
+  and source badges while retaining legacy public VK-link compatibility in the
+  Rust boundary and stored library data.
+- Added keyed content transition animation with reduced-motion handling and
+  updated frontend/browser fixtures for the new search contract.
+- Verification: 50 frontend tests, 12 Chromium UI scenarios, 44 Rust tests
+  (five ignored), production build, rustfmt and diff checks passed. WebKit
+  scenarios remain blocked by missing host `libicu74`/`libxml2` dependencies.
+
 

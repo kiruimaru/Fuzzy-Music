@@ -107,6 +107,8 @@ export const api = {
     invoke<{ tracks: Track[]; nextPageToken: string | null }>("search_tracks", {
       generation, request: { query, limit: source === "youtube" ? 10 : 30, source },
     }),
+  searchAll: (generation: number, query: string) =>
+    invoke<{ tracks: Track[]; nextPageToken: string | null }>("search_tracks_all", { generation, query }),
   cancelSearch: (generation: number) => invoke<void>("cancel_search", { generation }),
   play: (generation: number, track: Track, options?: { fresh?: boolean; volume?: number }) =>
     invoke<void>("play_track", {

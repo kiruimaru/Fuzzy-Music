@@ -1,17 +1,23 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, backgroundUrl, isLibraryTooNew, safeMessage, type ArtistTracks, type LibraryEntry, type OnlineSource, type Playlist, type PlaylistEntry, type Track } from "./api";
-import { Download, FolderOpen, Heart, ListMusic, ListPlus, Radio, RefreshCw, RotateCcw, SkipBack, SkipForward, Trash2, Volume2, X } from "lucide-react";
+import { Download, FolderOpen, Heart, Library, ListMusic, ListPlus, Music2, Radio, RefreshCw, RotateCcw, Search, Settings2, SkipBack, SkipForward, Trash2, Volume2, X } from "lucide-react";
 import { settingsStore, validVolume, type AppSettings, type SettingsStore } from "./settings";
 import { RuntimeSetup } from "./RuntimeSetup";
 import blackMascot from "./assets/black.png";
 import soundcloudIcon from "./assets/soundcloud.png";
 import youtubeIcon from "./assets/youtube.png";
-import vkIcon from "./assets/vk.png";
 
 // Keep new webview sessions newer than requests retained by the Rust process.
 const generationBase = Date.now() * 1000;
 // Radio keeps at least this many tracks queued ahead of playback.
 const RADIO_MIN_AHEAD = 10;
+
+// Decorative seek marks, not audio samples: mpv only reports position and duration.
+const seekMarks = Array.from({ length: 134 }, (_, index) => {
+  const edge = Math.min(1, (index + 4) / 13, (137 - index) / 12);
+  const envelope = .44 + .52 * Math.abs(Math.sin(index * .097) * Math.cos(index * .031));
+  return Math.round(72 * edge * envelope * (.55 + .45 * Math.abs(Math.sin(index * 2.17))));
+});
 
 function time(milliseconds: number) {
   const seconds = Math.max(0, Math.floor(milliseconds / 1000));
@@ -28,8 +34,8 @@ function Artwork({ track, size }: { track: Track | null; size: "small" | "large"
 
 function SourceIcon({ track }: { track: Track }) {
   const source = track.source === "soundcloud" ? "SoundCloud" :
-    track.source === "youtube" ? "YouTube" : track.source === "vk" ? "VK" : null;
-  const icon = source === "SoundCloud" ? soundcloudIcon : source === "YouTube" ? youtubeIcon : source === "VK" ? vkIcon : null;
+    track.source === "youtube" ? "YouTube" : null;
+  const icon = source === "SoundCloud" ? soundcloudIcon : source === "YouTube" ? youtubeIcon : null;
   return icon ? <img className="source-icon" src={icon} alt="" title={`Source: ${source}`} aria-label={`Source: ${source}`} /> : null;
 }
 
@@ -107,10 +113,11 @@ function artistUrlOf(track: Track): string | null {
 
 export function App({ settings = settingsStore }: { settings?: SettingsStore }) {
   const [view, setView] = useState<"tracks" | "playlists" | "favourites" | "library" | "settings">("tracks");
+  const [viewTransition, setViewTransition] = useState(0);
   const [queueOpen, setQueueOpen] = useState(false);
   const queuePopupRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
-  const [source, setSource] = useState<OnlineSource>("soundcloud");
+  const [source, setSource] = useState<OnlineSource | "all">("all");
   const [tracks, setTracks] = useState<Track[]>([]);
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const [openPlaylist, setOpenPlaylist] = useState<{ playlist: Playlist; skipped: number } | null>(null);
@@ -393,8 +400,6 @@ export function App({ settings = settingsStore }: { settings?: SettingsStore }) 
     setQuery(value);
     setSearchState("idle");
     setSearchError("");
-    setTracks([]);
-    setPlaylists([]);
     setOpenPlaylist(null);
     setOpenArtist(null);
     setArtistError("");
@@ -404,14 +409,13 @@ export function App({ settings = settingsStore }: { settings?: SettingsStore }) 
   }
 
   function switchView(next: typeof view) {
+    if (next !== view) setViewTransition(current => current + 1);
     setView(next);
     setOpenPlaylist(null);
     setOpenArtist(null);
     setArtistError("");
     setSearchState("idle");
     setSearchError("");
-    setTracks([]);
-    setPlaylists([]);
     void api.cancelSearch(++searchGeneration.current).catch(() => {});
     void api.cancelPlaylists(++playlistGeneration.current).catch(() => {});
     void api.cancelArtists(++artistGeneration.current).catch(() => {});
@@ -450,7 +454,9 @@ export function App({ settings = settingsStore }: { settings?: SettingsStore }) 
       return;
     }
     try {
-      const response = await api.search(generation, query, source);
+      const response = source === "all"
+        ? await api.searchAll(generation, query)
+        : await api.search(generation, query, source);
       if (generation !== searchGeneration.current) return;
       setTracks(response.tracks);
       setSearchState(response.tracks.length ? "ready" : "empty");
@@ -917,7 +923,9 @@ export function App({ settings = settingsStore }: { settings?: SettingsStore }) 
         const current = selected?.source === track.source && selected.id === track.id;
         const liked = library.some(entry => entry.track.source === track.source && entry.track.id === track.id && entry.favourite);
         return <li key={`${track.source}:${track.id}`} className={current ? "current" : undefined}>
-          <span className="row-index">{current && active ? "▰" : index + 1}</span>
+          <span className="row-index">{current && active
+            ? <span className={`playing-bars${playback === "playing" ? " moving" : ""}`} aria-hidden="true"><i /><i /><i /></span>
+            : index + 1}</span>
           <Artwork track={track} size="small" />
           <div className="row-text">
             <strong>{track.title}</strong>
@@ -970,18 +978,7 @@ export function App({ settings = settingsStore }: { settings?: SettingsStore }) 
     });
   }
 
-  return <div className="app">
-    <aside className="sidebar" aria-label="Navigation">
-      <div className="brand"><img className="brand-mark" src={blackMascot} alt="" /><span>Fuzzy Music</span></div>
-      <nav className="nav">
-        <button aria-label="Search navigation" className={view === "tracks" || view === "playlists" ? "nav-item active" : "nav-item"} onClick={() => switchView("tracks")}>Search</button>
-        <button className={view === "favourites" ? "nav-item active" : "nav-item"} onClick={() => switchView("favourites")}>Favourites</button>
-        <button className={view === "library" ? "nav-item active" : "nav-item"} onClick={() => switchView("library")}>Music library</button>
-        <button className={view === "settings" ? "nav-item active" : "nav-item"} onClick={() => switchView("settings")}>Settings</button>
-      </nav>
-    </aside>
-
-    <div className="content">
+  const content = <div key={`${view}-${viewTransition}`} className="content view-transition">
       {(view === "tracks" || view === "playlists") && <div className="tabs" role="tablist" aria-label="Search type">
         <button role="tab" aria-selected={view === "tracks"} className={view === "tracks" ? "tab active" : "tab"}
           onClick={() => switchView("tracks")}>Tracks</button>
@@ -991,19 +988,21 @@ export function App({ settings = settingsStore }: { settings?: SettingsStore }) 
 
       {(view === "tracks" || view === "playlists") && <form className="search" onSubmit={search}>
         {view === "tracks" && <select aria-label="Music source" value={source} onChange={event => {
-          setSource(event.target.value as OnlineSource);
-          changeQuery("");
+          setSource(event.target.value as OnlineSource | "all");
+          setSearchState("idle");
+          setSearchError("");
+          void api.cancelSearch(++searchGeneration.current).catch(() => {});
         }}>
+          <option value="all">YouTube + SoundCloud</option>
           <option value="soundcloud">SoundCloud</option>
           <option value="youtube">YouTube</option>
-          <option value="vk">VK · URL</option>
           <option value="bandcamp">Bandcamp · URL</option>
           <option value="vimeo">Vimeo · URL</option>
         </select>}
         <label className="sr-only" htmlFor="query">{view === "tracks" ? "Track or artist" : "Playlist name"}</label>
-        <span className="search-icon" aria-hidden="true">⌕</span>
+        <Search className="search-icon" aria-hidden="true" />
         <input id="query" value={query}
-          placeholder={view === "tracks" ? (["vk", "bandcamp", "vimeo"].includes(source) ? "https://" : "What do you want to listen to?") : "Search public playlists"}
+          placeholder={view === "tracks" ? (["bandcamp", "vimeo"].includes(source) ? "https://" : "What do you want to listen to?") : "Search public playlists"}
           onChange={event => changeQuery(event.target.value)} />
         <button type="submit" className="primary" disabled={!query.trim()}>Search</button>
         {searchState === "searching" && <button type="button" className="ghost" onClick={() => {
@@ -1014,8 +1013,8 @@ export function App({ settings = settingsStore }: { settings?: SettingsStore }) 
       </form>}
 
       {(view === "tracks" || view === "playlists") && <p className="results-status" role="status" aria-live="polite">
-        {searchState === "idle" ? "Ready" :
-         searchState === "searching" ? "Searching..." :
+        {searchState === "idle" ? (view === "tracks" ? (tracks.length ? `${tracks.length} tracks` : "Ready") : (playlists.length ? `${playlists.length} playlists` : "Ready")) :
+         searchState === "searching" ? (view === "tracks" && source === "all" ? "Searching YouTube + SoundCloud..." : "Searching...") :
          searchState === "empty" ? (view === "tracks" ? "No tracks found." : "No playlists found.") :
          searchState === "cancelled" ? "Search cancelled." :
          searchState === "error" ? searchError :
@@ -1251,51 +1250,93 @@ export function App({ settings = settingsStore }: { settings?: SettingsStore }) 
 
       {(view === "tracks" || view === "playlists") && tracks.length === 0 && searchState === "idle" && !openArtist &&
         <section className="empty-state">
+          {view === "tracks" ? <Music2 aria-hidden="true" /> : <ListMusic aria-hidden="true" />}
           <h2>{view === "tracks" ? "Find something to play" : "Find a playlist"}</h2>
-          <p>{view === "tracks"
-            ? "Search SoundCloud by track title or artist. Results stream directly through mpv."
-            : "Search public SoundCloud playlists, open one and play any track from it."}</p>
+          {view === "tracks" && <span>Search SoundCloud and YouTube</span>}
         </section>}
-    </div>
+    </div>;
+
+  const elapsed = seekDraft ?? position;
+  const seekPercent = duration ? Math.max(0, Math.min(100, elapsed / duration * 100)) : 0;
+  const isPlaying = playback === "playing";
+  const selectedLiked = !!selected && library.some(entry =>
+    entry.track.source === selected.source && entry.track.id === selected.id && entry.favourite);
+
+  return <div className="app">
+    <aside className="sidebar" aria-label="Navigation">
+      <div className="brand"><img className="brand-mark" src={blackMascot} alt="" /><span>Fuzzy Music</span></div>
+      <nav className="nav">
+        <button aria-label="Search navigation" aria-current={view === "tracks" || view === "playlists" ? "page" : undefined} className="nav-item" onClick={() => switchView("tracks")}><Search />Search</button>
+        <button aria-current={view === "library" ? "page" : undefined} className="nav-item" onClick={() => switchView("library")}><Library />Music library</button>
+        <button aria-current={view === "favourites" ? "page" : undefined} className="nav-item" onClick={() => switchView("favourites")}><Heart />Favourites</button>
+        <button aria-current={view === "settings" ? "page" : undefined} className="nav-item nav-settings" onClick={() => switchView("settings")}><Settings2 />Settings</button>
+      </nav>
+    </aside>
 
     <footer className="player" aria-label="Playback">
-      <div className="transport">
-        <p className="transport-status" role="status" aria-live="polite">{statusText}</p>
-        <div className="transport-buttons">
-          <button className="icon-btn" disabled={!settingsReady || queueIndex <= 0} onClick={() => skipQueue(-1)} aria-label="Previous track" title="Previous track"><SkipBack /></button>
-          <button className="icon-btn" disabled={!active || controlling}
-            aria-label={playback === "paused" ? "Resume" : "Pause"}
-            onClick={() => void control(generation => api.pause(generation, playback !== "paused"))}>
-            <span className="icon-swap" key={playback === "paused" ? "play" : "pause"} aria-hidden="true">
-              {playback === "paused" ? <PlayIcon /> : <PauseIcon />}
-            </span>
-          </button>
-          <button className="icon-btn" onClick={() => void stop()} disabled={playback === "stopping"} aria-label="Stop">
-            <StopIcon />
-          </button>
-          {selected && <button className="icon-btn" title="Play again" aria-label="Play again" disabled={!settingsReady} onClick={() => {
-            autoAdvance.current = true;
-            void play(selected, true);
-          }}><RotateCcw /></button>}
-          <button className="icon-btn" disabled={!settingsReady || queueIndex < 0 || queueIndex + 1 >= queue.length} onClick={() => skipQueue(1)} aria-label="Next track" title="Next track"><SkipForward /></button>
+      {selected?.artworkUrl && <div className="player-ambient" key={selected.sourceUrl} aria-hidden="true">
+        <img src={selected.artworkUrl} alt="" />
+      </div>}
+      <div className="player-track">
+        <div className="now-playing" key={selected?.sourceUrl ?? "empty"}>
+          <Artwork track={selected} size="large" />
+          <div className="now-text"><strong>{selected ? <MarqueeText text={selected.title} /> : "No track selected"}</strong>
+            {selected && <span>{artistLink(selected.author, artistUrlOf(selected), "artist-link inline")}</span>}</div>
         </div>
-        {queueIndex >= 0 && <span className="results-status">{queueIndex + 1} / {queue.length}</span>}
+        {selected && <button className={selectedLiked ? "icon-btn liked" : "icon-btn"}
+          title={selectedLiked ? "Remove current track from favourites" : "Favourite current track"}
+          aria-label={selectedLiked ? "Remove current track from favourites" : "Favourite current track"}
+          onClick={() => void toggleFavourite(selected)}><Heart /></button>}
       </div>
 
-      <div className="levels">
-        <div className="timeline">
-          <label htmlFor="position">Position</label>
+      <div className="timeline">
+        <label htmlFor="position">Position</label>
+        <div className={`seek-strip${selected ? "" : " idle"}`}>
+          <div className="seek-marks" aria-hidden="true">
+            <svg viewBox="0 0 1340 72" preserveAspectRatio="none">
+              {seekMarks.map((height, index) => <line key={index}
+                className={(index + .5) / seekMarks.length * 100 < seekPercent ? "elapsed" : undefined}
+                x1={index * 10 + 5} x2={index * 10 + 5} y1={(72 - height) / 2} y2={(72 + height) / 2} />)}
+            </svg>
+            {selected && <span className="playhead" style={{ left: `${seekPercent}%` }} />}
+          </div>
           <input id="position" type="range" min="0" max={duration ?? 1} step="1000"
+            aria-valuetext={`${time(elapsed)} / ${duration === null ? "--:--" : time(duration)}`}
             value={seekDraft ?? Math.min(position, duration ?? 0)} disabled={!active || !seekable || !duration}
             onChange={event => setSeekDraft(Number(event.target.value))}
             onPointerCancel={() => setSeekDraft(null)}
             onBlur={() => setSeekDraft(null)}
             onPointerUp={event => { if (!active || !seekable || !duration) return; const value = Number(event.currentTarget.value); setSeekDraft(null); void control(generation => api.seek(generation, value)); }}
             onKeyUp={event => { if (["ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"].includes(event.key)) { const value = Number(event.currentTarget.value); setSeekDraft(null); void control(generation => api.seek(generation, value)); } }} />
-          <output>{time(seekDraft ?? position)} / {duration === null ? "--:--" : time(duration)}</output>
         </div>
+        <output><span>{time(elapsed)}</span><span className="sr-only">{" / "}</span><span>{duration === null ? "--:--" : time(duration)}</span></output>
+      </div>
+
+      <div className="transport">
+        <div className="transport-feedback">
+          <p className="transport-status" role="status" aria-live="polite" title={statusText}>{statusText}</p>
+          {queueIndex >= 0 && <span className="results-status">{queueIndex + 1} / {queue.length}</span>}
+        </div>
+        <div className="transport-buttons">
+          <button className="icon-btn" title="Stop" onClick={() => void stop()} disabled={playback === "stopping"} aria-label="Stop"><StopIcon /></button>
+          <button className="icon-btn" disabled={!settingsReady || queueIndex <= 0} onClick={() => skipQueue(-1)} aria-label="Previous track" title="Previous track"><SkipBack /></button>
+          <button className="icon-btn transport-main" disabled={!active || controlling}
+            aria-label={isPlaying ? "Pause" : "Resume"} title={isPlaying ? "Pause" : "Resume"}
+            onClick={() => void control(generation => api.pause(generation, isPlaying))}>
+            <span className="icon-swap" key={isPlaying ? "pause" : "play"} aria-hidden="true">
+              {isPlaying ? <PauseIcon /> : <PlayIcon />}
+            </span>
+          </button>
+          <button className="icon-btn" disabled={!settingsReady || queueIndex < 0 || queueIndex + 1 >= queue.length} onClick={() => skipQueue(1)} aria-label="Next track" title="Next track"><SkipForward /></button>
+          {selected ? <button className="icon-btn" title="Play again" aria-label="Play again" disabled={!settingsReady} onClick={() => {
+            autoAdvance.current = true;
+            void play(selected, true);
+          }}><RotateCcw /></button> : <span className="icon-btn transport-spacer" aria-hidden="true" />}
+        </div>
+
+        <div className="levels">
         <div className="volume">
-          <button className="volume-trigger icon-btn" aria-label="Volume controls" title="Volume"><Volume2 /></button>
+          <button className="volume-trigger icon-btn" aria-label="Volume controls" title="Volume"><Volume2 /><span>{Math.round(volumeDraft ?? volume)}%</span></button>
           <div className="volume-popup">
           <label htmlFor="volume" className="sr-only">Volume</label>
           <div className="volume-slider"><input id="volume" type="range" aria-orientation="vertical" min="0" max="100" step="1" value={volumeDraft ?? volume} disabled={!active}
@@ -1326,15 +1367,11 @@ export function App({ settings = settingsStore }: { settings?: SettingsStore }) 
             </ol>
           </section>}
         </div>
-      </div>
-
-      <div className="now-playing" key={selected?.sourceUrl ?? "empty"}>
-        <Artwork track={selected} size="small" />
-        <div className="now-text"><strong>{selected ? <MarqueeText text={selected.title} /> : "No track selected"}</strong>
-          <span>{selected ? artistLink(selected.author, artistUrlOf(selected), "artist-link inline") : "Search to begin"}</span></div>
+        </div>
       </div>
       {playError && playback !== "error" && <p className="player-error" role="alert">{playError}</p>}
       {settingsError && <p className="player-error" role="alert">{settingsError}</p>}
     </footer>
+    {content}
   </div>;
 }

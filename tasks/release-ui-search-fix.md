@@ -26,8 +26,8 @@ source picker, and animate view changes.
 
 ### Completed
 
-- Volume popup is anchored above the right edge of the levels group and no
-  longer covers the Play again control.
+- The volume popup opens above the levels group. The player reserves the full
+  width of the volume and queue controls, keeping them clear of Play again.
 - Background copies receive unique filenames before the previous copy is
   removed, preventing WebView asset URL reuse.
 - Registered the combined search command and added frontend coverage.

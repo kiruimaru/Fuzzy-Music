@@ -1196,4 +1196,11 @@ the minimal Tauri shell.
   (five ignored), production build, rustfmt and diff checks passed. WebKit
   scenarios remain blocked by missing host `libicu74`/`libxml2` dependencies.
 
+## 2026-12-14 - Player control overlap
+
+- The player grid now reserves the intrinsic width of the volume and queue
+  controls. The desktop volume button previously overlapped Play again.
+- Browser playback scenarios check spacing and pointer access while the
+  volume popup is open at 1000 px and 320 px.
+
 

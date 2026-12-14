@@ -152,12 +152,21 @@ for (const viewport of [{ width: 1000, height: 720 }, { width: 320, height: 640 
     await expect(page.getByText("Paused", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Resume", exact: true }).click();
     await expect(page.getByText("Playing", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Volume controls" }).hover();
+    const replay = page.getByRole("button", { name: "Play again", exact: true });
+    const volumeTrigger = page.getByRole("button", { name: "Volume controls" });
+    const replayBox = (await replay.boundingBox())!;
+    const volumeTriggerBox = (await volumeTrigger.boundingBox())!;
+    expect(replayBox.x + replayBox.width).toBeLessThan(volumeTriggerBox.x);
+    await volumeTrigger.hover();
     await expect(page.getByLabel("Volume", { exact: true })).toBeVisible();
     const volume = page.getByLabel("Volume", { exact: true });
     await expect(volume).toHaveAttribute("aria-orientation", "vertical");
     await page.locator(".volume-popup").evaluate(element =>
       Promise.all(element.getAnimations().map(animation => animation.finished)));
+    expect(await replay.evaluate(button => {
+      const { x, y, width, height } = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    })).toBe(true);
     await expect.poll(async () => {
       const box = await volume.boundingBox();
       return box ? box.height / box.width : 0;
